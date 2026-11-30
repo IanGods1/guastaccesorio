@@ -124,3 +124,18 @@ test('count: un renglón de un conteo anterior (sin costo por cantidad) conserva
   assert.equal(countRows(c)[0].subtotal, 600);
   assert.equal(countRows(c)[0].mixed, false);
 });
+
+test('count: el ejemplo del Case (10 a Q10 = Q100; se olvidó uno y se agrega solo su costo Q10 → Q110)', () => {
+  let c = addItem(emptyCount(), { name: 'Case', cost: 10, qty: 10 });
+  assert.equal(countRows(c)[0].subtotal, 100);
+  c = addItem(c, { name: 'Case', cost: 10, qty: 5 }); // otra tanda de Case: sigue siendo UN solo renglón
+  assert.equal(countRows(c).length, 1);
+  assert.equal(countRows(c)[0].subtotal, 150);
+  c = addItem(c, { name: 'Case', cost: 10, qty: 1 }); // se olvidó uno: solo su costo (cuenta como 1 pieza)
+  const row = countRows(c)[0];
+  assert.equal(countRows(c).length, 1);
+  assert.equal(row.counted, 16);
+  assert.equal(row.subtotal, 160);
+  assert.equal(row.mixed, false);
+  assert.equal(countTotals(countRows(c)).value, 160);
+});

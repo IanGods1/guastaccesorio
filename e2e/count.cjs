@@ -195,6 +195,7 @@ async function setup(page, url) {
   const dlgTop = await page.locator('.dialog').boundingBox();
   assert.ok(dlgTop.y < 300, 'la ventana de editar sale arriba, no abajo (y=' + dlgTop.y + ')');
   await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
+  await text('Quedaría: 2 piezas = Q38.00 (se suman 1 × Q20.00 = Q20.00)').waitFor(); // ve cómo quedaría antes de agregar
   await btn('Agregar costo nuevo').click();
   await text('Funda nueva: +1 a Q20.00').waitFor();
   await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();

@@ -156,6 +156,15 @@ export function CountScreen(app) {
     const nc = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'Costo Q', 'aria-label': 'Costo nuevo' });
     const nq = h('input', { class: 'input qty', inputmode: 'numeric', placeholder: '1', 'aria-label': 'Cantidad del costo nuevo' });
     const error = h('p', { class: 'error-text' });
+    const preview = h('p', { class: 'small bold' });
+    /** Antes de agregar, se ve cómo quedaría: piezas y total del renglón. */
+    const showPreview = () => {
+      const c = parseMoney(nc.value);
+      const k = nq.value.trim() === '' ? 1 : /^\d{1,5}$/.test(nq.value.trim()) ? Number(nq.value.trim()) : 0;
+      preview.textContent = c && c > 0 && k > 0 ? `Quedaría: ${r.counted + k} ${r.counted + k === 1 ? 'pieza' : 'piezas'} = ${money(r.subtotal + k * c)} (se suman ${k} × ${money(c)} = ${money(k * c)})` : '';
+    };
+    nc.addEventListener('input', showPreview);
+    nq.addEventListener('input', showPreview);
     let closeDialog = () => {};
 
     /** Otro costo para este producto, sin tocar lo ya contado: sin cantidad cuenta como 1 pieza. */
@@ -176,7 +185,7 @@ export function CountScreen(app) {
       title: r.name,
       body: [
         history ? h('p', { class: 'small muted tm' }, history) : null,
-        h('div', { class: 'newcost' }, h('div', { class: 'field-label' }, 'Agregar otro costo (cuenta como 1 si no pones cantidad)'), h('div', { class: 'count-row' }, h('label', { class: 'field' }, nc), h('label', { class: 'field' }, nq), h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar costo nuevo', onclick: addNewCost }, icon('add', 22), 'Agregar'))),
+        h('div', { class: 'newcost' }, h('div', { class: 'field-label' }, 'Agregar otro costo (cuenta como 1 si no pones cantidad)'), h('div', { class: 'count-row' }, h('label', { class: 'field' }, nc), h('label', { class: 'field' }, nq), h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar costo nuevo', onclick: addNewCost }, icon('add', 22), 'Agregar')), preview),
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm),
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, r.mixed ? 'Costo de todas (varios)' : 'Costo (Q)'), cs), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cuántos hay (0 = quitar)'), q)),
         error,
