@@ -87,6 +87,11 @@ async function setup(page, url) {
   log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   await addItem('Funda', 2, 15);
   await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor(); // Case: 5 × Q20 + 3 × Q22 = Q166, Funda: Q30
+  const totalBox = await page.locator('.total-card').innerText(); // el total de todo, al final de la lista
+  assert.match(totalBox, /Total del inventario/);
+  assert.match(totalBox, /2 productos · 10 unidades/);
+  assert.match(totalBox, /Q196\.00/);
+  assert.ok((await page.locator('.count-list').boundingBox()).y < (await page.locator('.total-card').boundingBox()).y, 'el total va debajo de la lista');
   const times = await page.locator('.count-list .tm').allInnerTexts();
   assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
   await page.locator('.list-item', { hasText: '5×Q20.00 + 3×Q22.00 = Q166.00' }).click(); // se ve la cuenta exacta de cada cantidad
@@ -126,6 +131,7 @@ async function setup(page, url) {
   // Resultado y WhatsApp
   await btn('Terminar y ver el resultado').click();
   await text('Resultado del inventario').waitFor();
+  assert.match(await page.locator('.total-card').innerText(), /Total del inventario[\s\S]*Q/); // y el total también al final del resultado
   assert.equal(await btn(/Ajustar existencias|Registrar los/).count(), 0); // no toca el inventario de la tienda
   await shot('4-resultado');
   await page.getByLabel('Número de WhatsApp').fill('+502 5555 1234');

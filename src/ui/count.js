@@ -25,6 +25,11 @@ function replaceOnFocus(input) {
   });
 }
 
+/** Total de todo lo contado, al final de la lista: unidades y cantidad × costo de cada renglón. */
+function totalCard(t) {
+  return h('div', { class: 'card total-card' }, h('div', null, h('div', { class: 'total-t' }, 'Total del inventario'), h('div', { class: 'small muted' }, `${t.products} ${t.products === 1 ? 'producto' : 'productos'} · ${t.units} ${t.units === 1 ? 'unidad' : 'unidades'}`)), h('b', { class: 'total-v' }, money(t.value)));
+}
+
 const KEY = 'gc_count_v1';
 const DEFAULT_PRODUCT = 'Case'; // casi todo lo que se cuenta son cases: sale escrito y, si se deja vacío, se usa
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -219,6 +224,7 @@ export function CountScreen(app) {
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
             h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.mixed ? `${r.costGroups.map((g) => `${g.qty}×${money(g.cost)}`).join(' + ')} = ${money(r.subtotal)}` : r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
+            totalCard(t),
             bigButton('Terminar y ver el resultado', () => ((state.phase = 'result'), render()), { icon: 'check' }),
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),
           ]
@@ -249,6 +255,7 @@ export function CountScreen(app) {
       main,
       h('div', { class: 'card step' }, h('div', { class: 'step-title' }, 'Resultado del inventario'), h('div', { class: 'ov-total' }, h('span', null, 'Productos'), h('b', null, String(t.products))), h('div', { class: 'ov-total' }, h('span', null, 'Unidades'), h('b', null, String(t.units))), t.value ? h('div', { class: 'ov-total' }, h('span', null, 'Total (cantidad × costo)'), h('b', null, money(t.value))) : null),
       h('div', { class: 'card' }, [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((r) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, r.name, r.mixed ? h('span', { class: 'small muted' }, `  ${r.costGroups.map((g) => `${money(g.cost)}×${g.qty}`).join(' + ')}`) : r.cost ? h('span', { class: 'small muted' }, `  ${money(r.cost)} c/u`) : null, r.lastAt ? h('span', { class: 'tm' }, `  ${hhmm(r.lastAt)}`) : null), r.cost || r.mixed ? h('span', { class: 'small muted' }, money(r.subtotal)) : null, h('b', null, String(r.counted))))),
+      totalCard(t),
       h('div', { class: 'card step' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Enviar a este WhatsApp'), waNumber), bigButton('Enviar por WhatsApp', send, { icon: 'phone' }), bigButton('Copiar el resultado', copy, { outline: true, small: true })),
       bigButton('Seguir contando', () => ((state.phase = 'count'), render()), { outline: true }),
       bigButton('Empezar un inventario nuevo', async () => (await confirmDialog({ title: 'Inventario nuevo', text: 'Se borra el conteo actual. Manda el resultado antes si lo necesitas. ¿Seguro?', confirmText: 'Empezar de cero' })) && ((count = emptyCount()), save(), (state.phase = 'count'), render()), { outline: true, danger: true, small: true }),
