@@ -243,10 +243,25 @@ export function CountScreen(app) {
     const cs = h('input', { class: 'input', inputmode: 'decimal', value: ln.cost ? String(ln.cost) : '', placeholder: '0.00', 'aria-label': 'Costo de esta línea' });
     replaceOnFocus(q);
     const error = h('p', { class: 'error-text' });
+    const nc = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'Costo Q', 'aria-label': 'Costo de otra pieza' });
+    const nq = h('input', { class: 'input qty', inputmode: 'numeric', placeholder: '1', 'aria-label': 'Cantidad de otra pieza' });
     let closeDialog = () => {};
+    /** Se me olvidó una pieza: otra línea del mismo producto (sin cantidad cuenta como 1). */
+    const addMore = () => {
+      const c = parseMoney(nc.value);
+      if (c === null || c <= 0) return void (error.textContent = 'Escribe el costo de la pieza, por ejemplo 25.');
+      const k = nq.value.trim() === '' ? 1 : /^\d{1,5}$/.test(nq.value.trim()) ? Number(nq.value.trim()) : 0;
+      if (k < 1) return void (error.textContent = 'La cantidad debe ser 1 o más (o déjala vacía).');
+      count = addItem(count, { name: ln.name, cost: c, qty: k });
+      save();
+      closeDialog();
+      renderList();
+      toast(`${ln.name}: +${k} a ${money(c)} = ${money(k * c)}`);
+    };
     closeDialog = openDialog({
       title: `${ln.q} × ${money(ln.cost)} · ${ln.name}`,
       body: [
+        h('div', { class: 'newcost' }, h('div', { class: 'field-label' }, `Agregar otra pieza de ${ln.name} (cantidad vacía = 1)`), h('div', { class: 'count-row' }, h('label', { class: 'field' }, nc), h('label', { class: 'field' }, nq), h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar otra pieza', onclick: addMore }, icon('add', 22), 'Agregar'))),
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cantidad'), q), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Costo (Q)'), cs)),
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm),
         h('button', { class: 'text-btn', type: 'button', onclick: () => { const r = countRows(count).find((x) => x.id === ln.id); if (r) { closeDialog(); editRow(r); } } }, 'Ver y editar todo este producto'),

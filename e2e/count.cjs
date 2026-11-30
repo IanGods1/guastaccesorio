@@ -109,6 +109,16 @@ async function setup(page, url) {
   await page.getByLabel('Cantidad de esta línea').fill('3');
   await btn('Guardar').click();
   await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor();
+  // desde una línea se agrega otra pieza que se olvidó (sin cantidad = 1)
+  await page.locator('.list-item', { hasText: '5 × Q20.00 = Q100.00' }).click();
+  await page.getByLabel('Costo de otra pieza').fill('25');
+  await btn('Agregar otra pieza').click();
+  await page.locator('.list-item', { hasText: '1 × Q25.00 = Q25.00' }).waitFor();
+  await text('Tu lista (2 productos · 11 unidades · Q221.00)').waitFor();
+  await page.locator('.list-item', { hasText: '1 × Q25.00 = Q25.00' }).click();
+  await btn('Borrar esta línea').click();
+  await btn('Borrar', { exact: true }).click();
+  await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor();
   await page.locator('.list-item', { hasText: '5 × Q20.00 = Q100.00' }).click();
   await btn('Ver y editar todo este producto').click(); // el detalle de todo el producto
   await page.locator('.add-row', { hasText: '+5 a Q20.00 = Q100.00' }).waitFor(); // cada cantidad con su hora y su costo
