@@ -14,6 +14,7 @@ export class ShopStore {
     this.costs = {}; // solo el administrador la recibe: { productId: { cost } }
     this.workers = {}; // idem: trabajadores con usuario { usuario: {name, active, version} }
     this.capitals = {}; // idem: categorías por capital { id: {category, initial, since, pct} }
+    this.totals = {}; // idem: último total de Hacer inventario de cada teléfono { uid: {who, products, units, value, at} }
     this.purchases = {}; // idem: compras { id: {category, amount, day, ...} }
     this.loaded = { products: false, moves: false, closings: false };
     this.listeners = new Set();
@@ -50,6 +51,23 @@ export class ShopStore {
     this.emit();
   }
 
+  setTotals(docs) {
+    this.totals = docs;
+    this.emit();
+  }
+
+  /** Sube SOLO el último total del inventario de este teléfono (se sobrescribe; no se sube ninguna línea). */
+  saveCountTotal({ who, products, units, value }) {
+    const id = this.backend.uid;
+    if (!id) return Promise.resolve();
+    // Sin avisos de error: si no hay internet queda en cola, y es solo un respaldo del total.
+    return Promise.resolve(this.backend.commit([{ col: 'inventory_totals', id, doc: { who: String(who || 'Trabajador').slice(0, 40), products, units, value, at: Date.now() } }])).catch(() => {});
+  }
+
+  removeCountTotal(id) {
+    return this.write([{ col: 'inventory_totals', id, doc: null }]);
+  }
+
   setCapitals(docs) {
     this.capitals = docs;
     this.emit();
@@ -84,6 +102,7 @@ export class ShopStore {
     this.capitals = {};
     this.purchases = {};
     this.workers = {};
+    this.totals = {};
     this.loaded = { products: false, moves: false, closings: false };
     this.emit();
   }

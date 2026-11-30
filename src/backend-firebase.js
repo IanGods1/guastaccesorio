@@ -84,6 +84,10 @@ export class FirebaseBackend {
     await this.auth.authStateReady();
   }
 
+  get uid() {
+    return this.auth.currentUser?.uid ?? null;
+  }
+
   isAdminSignedIn() {
     const u = this.auth.currentUser;
     return !!u && !u.isAnonymous && (u.email ?? '').toLowerCase() === ADMIN_EMAIL;
@@ -279,7 +283,7 @@ export class FirebaseBackend {
   // ---------------------------------------------------------------- Datos
 
   /** Escucha modelos y grupos. Los callbacks reciben {id: documento}. Devuelve una función para parar. */
-  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onError }) {
+  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onTotals, onError }) {
     const toMap = (snap) => Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
     const subs = [
       ['models', onModels],
@@ -291,6 +295,7 @@ export class FirebaseBackend {
       ['capital', onCapitals],
       ['purchases', onPurchases],
       ['workers', onWorkers],
+      ['inventory_totals', onTotals],
     ]
       .filter(([, cb]) => cb)
       .map(([name, cb]) => onSnapshot(collection(this.db, name), (s) => cb(toMap(s)), (e) => onError(mapError(e))));

@@ -156,7 +156,7 @@ function startSync() {
     onProducts: (docs) => shop.setProducts(docs),
     onMoves: (docs) => shop.setMoves(docs),
     onClosings: (docs) => shop.setClosings(docs),
-    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs), onCapitals: (docs) => shop.setCapitals(docs), onPurchases: (docs) => shop.setPurchases(docs), onWorkers: (docs) => shop.setWorkers(docs) } : {}),
+    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs), onCapitals: (docs) => shop.setCapitals(docs), onPurchases: (docs) => shop.setPurchases(docs), onWorkers: (docs) => shop.setWorkers(docs), onTotals: (docs) => shop.setTotals(docs) } : {}),
     onError: (e) => {
       // Si la nube rechaza la lectura, puede ser que cambió la contraseña de trabajador.
       if (e.kind === 'permission-denied') auth.checkWorkerPasswordChanged();

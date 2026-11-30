@@ -270,6 +270,22 @@ async function setup(page, url) {
   assert.deepEqual(await stocks(), before); // y tampoco toca el inventario de la tienda
   log('el trabajador también puede hacer inventario (lista, resultado y WhatsApp) sin tocar la tienda');
 
+  // Solo el ÚLTIMO TOTAL se sube a la nube (no las líneas) y se conserva aunque el trabajador borre todo
+  await page.waitForTimeout(1200);
+  const cloudTot = () => page.evaluate(() => Object.values(window.__app.backend.cloud.inventory_totals ?? {}).filter((d) => d.who === 'Trabajador'));
+  let tot = await cloudTot();
+  assert.equal(tot.length, 1);
+  assert.deepEqual(Object.keys(tot[0]).sort(), ['at', 'products', 'units', 'value', 'who']); // solo totales, ninguna línea
+  assert.equal(tot[0].units, 10); // Gorra 6 + Funda 2 + Cargador 2
+  assert.equal(tot[0].value, 248);
+  await btn('Empezar un inventario nuevo').click();
+  await btn('Empezar de cero').click();
+  await text('Tu lista está vacía').waitFor();
+  await page.waitForTimeout(1200);
+  tot = await cloudTot();
+  assert.equal(tot[0].units, 10, 'si el trabajador borra todo, en la nube queda el último total');
+  log('el último total (solo totales) se sube a la nube en cada cambio y se conserva aunque el trabajador borre todo');
+
   assert.deepEqual(errs, [], errs.join('\n'));
   log('sin errores en la consola\n\nTODO BIEN');
   await browser.close();

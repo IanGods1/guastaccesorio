@@ -53,6 +53,17 @@ export function CountScreen(app) {
     app.storage.setItem(KEY + '_bak', app.storage.getItem(KEY) ?? json);
     app.storage.setItem(KEY, json);
     durableSet(KEY, { json, at: count.updatedAt }); // segunda copia, que no se pierde aunque se cierre la app de golpe
+    uploadTotal();
+  };
+  /** Sube a la nube SOLO el último total (no las líneas), un momento después de cada cambio. Si el conteo queda vacío no se sube,
+   *  para que el administrador conserve el último total aunque el trabajador borre. */
+  let totalTimer = null;
+  const uploadTotal = () => {
+    clearTimeout(totalTimer);
+    totalTimer = setTimeout(() => {
+      const t = countTotals(countRows(count));
+      if (t.units > 0) shop.saveCountTotal({ who: app.auth.workerInfo?.name ?? (isAdmin ? 'Administrador' : 'Trabajador'), products: t.products, units: t.units, value: t.value });
+    }, 700);
   };
   window.addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => document.hidden && save());
@@ -301,8 +312,12 @@ export function CountScreen(app) {
     const t = countTotals(rows);
     const sub = main.parentElement?.querySelector('.appbar-title .as');
     if (sub) sub.textContent = `${plural(t.units, 'unidad', 'unidades')} · ${plural(t.products, 'producto', 'productos')}${t.value ? ` · ${money(t.value)}` : ''}`;
+    const cloudTotals = isAdmin
+      ? Object.entries(shop.totals ?? {}).sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))
+      : [];
     clear(
       listHost,
+      cloudTotals.length ? cloudTotalsCard(cloudTotals) : null,
       rows.length
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
@@ -312,6 +327,18 @@ export function CountScreen(app) {
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),
           ]
         : emptyState('Tu lista está vacía', 'Escribe el producto, cuántos hay y su costo, y toca Agregar.'),
+    );
+  }
+
+  /** Solo administrador: el último total que subió cada teléfono a la nube. */
+  function cloudTotalsCard(entries) {
+    return h(
+      'div',
+      { class: 'card' },
+      h('div', { class: 'section-title' }, 'Últimos totales subidos a la nube'),
+      entries.map(([id, d]) =>
+        h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, h('b', null, d.who || 'Trabajador'), h('div', { class: 'small muted' }, `${plural(d.units, 'unidad', 'unidades')} · ${plural(d.products, 'producto', 'productos')} · ${new Date(d.at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)), h('b', null, money(d.value)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar el total de ${d.who}`, style: { color: 'var(--error)' }, onclick: async () => (await confirmDialog({ title: 'Quitar este total', text: `Se quita de la nube el total de ${d.who}.`, confirmText: 'Quitar' })) && shop.removeCountTotal(id) }, icon('delete'))),
+      ),
     );
   }
 

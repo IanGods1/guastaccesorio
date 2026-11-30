@@ -143,6 +143,20 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Último total de "Hacer inventario" de cada teléfono (solo totales, sin líneas). Un documento por
+    // teléfono (id = su sesión): el trabajador lo crea y lo actualiza, pero no lo borra; lo lee el administrador.
+    function validTotal(d) {
+      return d.keys().hasOnly(['who', 'products', 'units', 'value', 'at'])
+        && d.who is string && d.who.size() <= 40
+        && d.products is int && d.products >= 0 && d.units is int && d.units >= 0
+        && (d.value is int || d.value is float) && d.value >= 0
+        && d.at is int;
+    }
+    match /inventory_totals/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() || (isWorker() && id == request.auth.uid && validTotal(request.resource.data));
+    }
+
     // Códigos de barras: el id del documento ES el código, así que dos productos nunca pueden
     // tener el mismo (crear un documento que ya existe se rechaza). Solo crear o borrar.
     match /barcodes/{code} {

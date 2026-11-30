@@ -31,6 +31,10 @@ export class MemoryBackend {
   }
 
   async ready() {}
+  get uid() {
+    return this.user?.uid ?? null;
+  }
+
   isAdminSignedIn() {
     return this.user?.kind === 'admin';
   }
@@ -184,8 +188,8 @@ export class MemoryBackend {
     return false;
   }
 
-  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onError }) {
-    const l = { onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onError };
+  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onTotals, onError }) {
+    const l = { onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onTotals, onError };
     this.dataListeners.add(l);
     queueMicrotask(() => this.notifyOne(l));
     return () => this.dataListeners.delete(l);
@@ -193,8 +197,8 @@ export class MemoryBackend {
 
   notifyOne(l) {
     if (!this.canRead()) return l.onError(err('permission-denied'));
-    for (const [cb, col] of [[l.onModels, 'models'], [l.onGroups, 'groups'], [l.onProducts, 'products'], [l.onMoves, 'moves'], [l.onClosings, 'closings'], [l.onCosts, 'costs'], [l.onCapitals, 'capital'], [l.onPurchases, 'purchases'], [l.onWorkers, 'workers']]) {
-      if (['costs', 'capital', 'purchases', 'workers'].includes(col) && !this.isAdminSignedIn()) continue; // solo los lee el administrador
+    for (const [cb, col] of [[l.onModels, 'models'], [l.onGroups, 'groups'], [l.onProducts, 'products'], [l.onMoves, 'moves'], [l.onClosings, 'closings'], [l.onCosts, 'costs'], [l.onCapitals, 'capital'], [l.onPurchases, 'purchases'], [l.onWorkers, 'workers'], [l.onTotals, 'inventory_totals']]) {
+      if (['costs', 'capital', 'purchases', 'workers', 'inventory_totals'].includes(col) && !this.isAdminSignedIn()) continue; // solo los lee el administrador
       if (cb) cb(structuredClone(this.cloud[col] ?? {}));
     }
   }
@@ -211,6 +215,9 @@ export class MemoryBackend {
     if (!this.canRead() || this.user?.kind !== 'worker') return false;
     const col = this.cloud[w.col] ?? {};
     const d = w.doc;
+    if (w.col === 'inventory_totals') {
+      return d !== null && w.id === this.user.uid && Object.keys(d).every((k) => ['who', 'products', 'units', 'value', 'at'].includes(k)) && typeof d.who === 'string' && d.who.length <= 40 && Number.isInteger(d.products) && d.products >= 0 && Number.isInteger(d.units) && d.units >= 0 && typeof d.value === 'number' && d.value >= 0 && Number.isInteger(d.at);
+    }
     if (d === null || w.id in col) return false; // no borra ni edita
     if (w.col === 'moves') {
       const keys = ['productId', 'productName', 'kind', 'qty', 'price', 'caja', 'day', 'by', 'at', 'costCode', 'worker', 'workerName'];
