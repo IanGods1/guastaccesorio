@@ -153,7 +153,7 @@ export function CountScreen(app) {
       rows.length
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
-            h('div', { class: 'card' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo')), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
+            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo')), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
             bigButton('Terminar y ver el resultado', () => ((state.phase = 'result'), render()), { icon: 'check' }),
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),
           ]
@@ -194,18 +194,22 @@ export function CountScreen(app) {
     if (state.phase === 'result') return renderResult();
     clear(
       main,
+      // Todo en poco espacio: buscador + escáner arriba; cantidad, costo y Agregar en una sola fila.
       h(
         'div',
-        { class: 'card step' },
-        h('div', { class: 'step-title' }, 'Agregar a tu lista'),
-        h('p', { class: 'small muted' }, 'Esta lista es solo para hacer el inventario: no cambia las existencias de la tienda.'),
-        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), h('div', { class: 'search-row' }, name, scanButton(camera))),
+        { class: 'card count-form' },
+        h('div', { class: 'search-row' }, name, scanButton(camera)),
         suggestHost,
-        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cuántos hay'), qty), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Costo (Q)'), cost)),
-        bigButton('Agregar a la lista', add, { icon: 'add' }),
+        h(
+          'div',
+          { class: 'count-row' },
+          h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Cuántos hay'), qty),
+          h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Costo (Q)'), cost),
+          h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar a la lista', onclick: add }, icon('add', 22), 'Agregar'),
+        ),
       ),
       listHost,
-      h('p', { class: 'muted small center' }, '✓ Se guarda solo en este teléfono: si se apaga o se reinicia, tu inventario sigue aquí.'),
+      h('p', { class: 'muted small center' }, 'Esta lista es solo para hacer el inventario: no cambia las existencias de la tienda. ✓ Se guarda sola en este teléfono: si se apaga o se reinicia, tu inventario sigue aquí.'),
     );
     renderSuggest();
     renderList();

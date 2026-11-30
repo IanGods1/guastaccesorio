@@ -464,3 +464,12 @@ body::before {
 .scan-last { text-align: center; font-size: 19px; font-weight: 800; min-height: 26px; color: #8be28b; }
 .scan-hint { text-align: center; font-size: 14px; opacity: 0.7; }
 .scan-manual .input { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+
+/* ---------- Hacer inventario: formulario compacto ---------- */
+.count-form { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.count-row { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; align-items: end; }
+.count-row .field { gap: 2px; }
+.count-row .field-label { font-size: 13px; }
+.count-row .input { min-height: 52px; padding: 8px 10px; }
+.count-add { width: auto; min-height: 52px; padding: 0 14px; font-size: 16px; }
+.count-list .list-item { padding: 9px 14px; }
