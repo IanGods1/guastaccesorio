@@ -97,6 +97,35 @@ async function setup(page, url) {
   await btn('Guardar').click();
   await text('Lo contado (2 productos · 25 unidades)').waitFor();
 
+  // Producto que no está registrado: se apunta con precio y cantidad y se va al listado
+  await search.fill('audífonos');
+  await text('No hay productos con "audífonos"').waitFor();
+  await btn('Agregar "audífonos" como producto nuevo').click();
+  await page.getByLabel('Nombre del producto nuevo').fill('Audífonos Pro');
+  await page.getByLabel('Precio del producto nuevo').fill('80');
+  await page.getByLabel('Cuántos hay del producto nuevo').fill('3');
+  await btn('Guardar y agregar otro').click();
+  await page.getByLabel('Nombre del producto nuevo').fill('Funda');
+  await page.getByLabel('Precio del producto nuevo').fill('20');
+  await page.getByLabel('Cuántos hay del producto nuevo').fill('2');
+  await btn('Guardar', { exact: true }).click();
+  await btn('Producto nuevo (no está registrado)').click();
+  await page.getByLabel('Nombre del producto nuevo').fill('audifonos pro'); // el mismo, sin acento: se suma
+  await page.getByLabel('Precio del producto nuevo').fill('80');
+  await page.getByLabel('Cuántos hay del producto nuevo').fill('2');
+  await btn('Guardar', { exact: true }).click();
+  await text('Lo contado (4 productos · 32 unidades)').waitFor();
+  await text('Producto nuevo · Q80.00').first().waitFor();
+  // uno ya registrado no se deja como nuevo
+  await btn('Producto nuevo (no está registrado)').click();
+  await page.getByLabel('Nombre del producto nuevo').fill('cargador');
+  await page.getByLabel('Precio del producto nuevo').fill('50');
+  await btn('Guardar', { exact: true }).click();
+  await text('"Cargador" ya está registrado').waitFor();
+  await btn('Cancelar').click();
+  await shot('2b-nuevos');
+  log('un producto no registrado se apunta con precio y cantidad, va al listado, se suma por nombre y no deja duplicar uno registrado');
+
   // Resultado y WhatsApp
   await btn('Terminar y ver el resultado').click();
   await text('Resultado del inventario').waitFor();
@@ -108,18 +137,29 @@ async function setup(page, url) {
   assert.equal(opened.length, 1);
   assert.match(opened[0], /^https:\/\/wa\.me\/50255551234\?text=/);
   const msg = decodeURIComponent(opened[0].split('?text=')[1]);
-  assert.match(msg, /Contados: 2 productos · 25 unidades/);
+  assert.match(msg, /Contados: 4 productos · 32 unidades/);
+  assert.match(msg, /Productos nuevos \(sin registrar\): 2/);
+  assert.match(msg, /• Audífonos Pro: \*5\* — NUEVO, sin registrar · Q80/);
+  assert.match(msg, /• Funda: \*2\* — NUEVO, sin registrar · Q20/);
   assert.match(msg, /• Cargador: \*21\* \(sistema 19, \+2\)/);
   assert.match(msg, /• Ventilador: \*4\* \(sistema 5, -1\)/);
   assert.match(msg, /Sin contar \(1\): Gorra/);
   log('el resultado se envía por WhatsApp con lo contado, las diferencias y lo que falta contar');
+
+  // El administrador registra los productos nuevos en el inventario
+  await btn(/Registrar los 2 productos nuevos/).click();
+  await btn('Sí, registrar').click();
+  await page.waitForTimeout(300);
+  const reg = await page.evaluate(() => Object.values(window.__app.shop.products).filter((p) => ['Audífonos Pro', 'Funda'].includes(p.name)).map((p) => [p.name, p.price, /^2\d{12}$/.test(p.barcode)]).sort());
+  assert.deepEqual(reg, [['Audífonos Pro', 80, true], ['Funda', 20, true]]);
+  log('el administrador registra los productos nuevos en el inventario (con su precio, existencias y código de barras)');
 
   // Ajustar existencias (administrador)
   await btn('Ajustar existencias a lo contado').click();
   await btn('Sí, ajustar').click();
   await page.waitForTimeout(300);
   const stocks = await page.evaluate(() => { const s = window.__app.shop; const st = {}; for (const m of Object.values(s.moves)) st[m.productId] = (st[m.productId] ?? 0) + (m.kind === 'sale' ? -m.qty : m.qty); return Object.values(s.products).map((p) => [p.name, st[p.id]]).sort(); });
-  assert.deepEqual(stocks, [['Cargador', 21], ['Gorra', 3], ['Ventilador', 4]]);
+  assert.deepEqual(stocks, [['Audífonos Pro', 5], ['Cargador', 21], ['Funda', 2], ['Gorra', 3], ['Ventilador', 4]]);
   log('el administrador puede ajustar el inventario a lo contado');
 
   // El conteo se guarda aunque se cierre la app
