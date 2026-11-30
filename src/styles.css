@@ -473,3 +473,5 @@ body::before {
 .count-row .input { min-height: 52px; padding: 8px 10px; }
 .count-add { width: auto; min-height: 52px; padding: 0 14px; font-size: 16px; }
 .count-list .list-item { padding: 9px 14px; }
+
+.tm { font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }

@@ -2,7 +2,15 @@
 // con su nombre, cuántos hay y su costo; lo del mismo nombre se suma. Al terminar se manda por WhatsApp.
 // Lógica pura (sin pantalla).
 
-export const emptyCount = () => ({ items: {}, order: [], extras: {}, startedAt: Date.now() });
+export const emptyCount = () => ({ items: {}, order: [], extras: {}, log: {}, startedAt: Date.now() });
+
+/** Hora y minuto de un momento: 14:05 (24 horas). */
+export const hhmm = (at) => {
+  const d = new Date(at);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+const addLog = (count, key, entry) => ({ ...(count.log ?? {}), [key]: [...(count.log?.[key] ?? []), entry] });
 
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -15,12 +23,12 @@ export const isExtra = (id) => String(id).startsWith('n:');
  * Apunta un producto: nombre, cuántos hay y costo. Si ya lo apuntaste (mismo nombre) se suman las
  * cantidades; se conserva el nombre como se escribió primero y queda el último costo.
  */
-export function addItem(count, { name, cost = 0, qty }) {
+export function addItem(count, { name, cost = 0, qty, at = Date.now() }) {
   const key = extraKey(name);
   const clean = String(name).replace(/\s+/g, ' ').trim();
   const extras = { ...(count.extras ?? {}), [key]: { name: count.extras?.[key]?.name ?? clean, price: round2(cost) } };
   const items = { ...count.items, [key]: (count.items[key] ?? 0) + qty };
-  return { ...count, extras, items, order: [key, ...count.order.filter((x) => x !== key)] };
+  return { ...count, extras, items, log: addLog(count, key, { q: qty, at }), order: [key, ...count.order.filter((x) => x !== key)] };
 }
 
 /** Cambia el nombre y el costo de un renglón (si el nombre ya existe en otro renglón, se unen). */
@@ -31,8 +39,10 @@ export function editItem(count, key, { name, cost }) {
   if (nk === key) return { ...count, extras: { ...count.extras, [key]: { name: clean, price: round2(cost) } } };
   const { [key]: _old, ...extras } = count.extras;
   const { [key]: qty, ...items } = count.items;
+  const { [key]: movedLog = [], ...restLog } = count.log ?? {};
   return {
     ...count,
+    log: { ...restLog, [nk]: [...(restLog[nk] ?? []), ...movedLog].sort((a, b) => a.at - b.at) },
     extras: { ...extras, [nk]: { name: extras[nk]?.name ?? clean, price: round2(cost) } },
     items: { ...items, [nk]: (items[nk] ?? 0) + qty },
     order: [nk, ...count.order.filter((x) => x !== key && x !== nk)],
@@ -40,15 +50,17 @@ export function editItem(count, key, { name, cost }) {
 }
 
 /** Pone una cantidad exacta (0 o menos = quitar de la lista). */
-export function setCount(count, id, qty) {
+export function setCount(count, id, qty, at = Date.now()) {
   if (!(qty > 0)) return removeFromCount(count, id);
-  return { ...count, items: { ...count.items, [id]: qty }, order: count.order.includes(id) ? count.order : [id, ...count.order] };
+  const delta = qty - (count.items[id] ?? 0);
+  return { ...count, items: { ...count.items, [id]: qty }, log: delta ? addLog(count, id, { q: delta, at, set: true }) : count.log, order: count.order.includes(id) ? count.order : [id, ...count.order] };
 }
 
 export function removeFromCount(count, id) {
   const { [id]: _gone, ...items } = count.items;
   const { [id]: _x, ...extras } = count.extras ?? {};
-  return { ...count, items, extras, order: count.order.filter((x) => x !== id) };
+  const { [id]: _l, ...log } = count.log ?? {};
+  return { ...count, items, extras, log, order: count.order.filter((x) => x !== id) };
 }
 
 /**
@@ -76,7 +88,8 @@ export function countRows(count) {
       const e = count.extras?.[id];
       const cost = e?.price ?? 0;
       const counted = count.items[id];
-      return { id, name: e?.name ?? '(producto)', cost, counted, subtotal: round2(counted * cost), legacy: !e };
+      const adds = count.log?.[id] ?? [];
+      return { id, name: e?.name ?? '(producto)', cost, counted, subtotal: round2(counted * cost), legacy: !e, adds, lastAt: adds.length ? adds[adds.length - 1].at : null };
     });
 }
 
@@ -92,7 +105,7 @@ export function whatsappText({ rows, date = new Date(), title = 'Inventario' }) 
   const when = date.toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const lines = [`*${title}* · Guastaccesorio`, when, '', `Productos: ${t.products} · Unidades: ${t.units}${t.value ? ` · Total: *${q(t.value)}*` : ''}`, ''];
   for (const r of [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es'))) {
-    lines.push(`• ${r.name}: *${r.counted}*${r.cost ? ` × ${q(r.cost)} = ${q(r.subtotal)}` : ''}`);
+    lines.push(`• ${r.name}: *${r.counted}*${r.cost ? ` × ${q(r.cost)} = ${q(r.subtotal)}` : ''}${r.lastAt ? ` (${hhmm(r.lastAt)})` : ''}`);
   }
   return lines.join('\n');
 }

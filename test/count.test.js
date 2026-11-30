@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyCount, addItem, editItem, setCount, removeFromCount, countRows, countTotals, migrateLegacy, extraKey, isExtra, whatsappText, whatsappUrl, normalizePhone } from '../src/core/count.js';
+import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, countRows, countTotals, migrateLegacy, extraKey, isExtra, whatsappText, whatsappUrl, normalizePhone } from '../src/core/count.js';
 
 test('count: cada producto lleva nombre, cuántos hay y costo; el mismo nombre se suma', () => {
   let c = emptyCount();
@@ -48,10 +48,34 @@ test('count: texto y enlace de WhatsApp', () => {
   const text = whatsappText({ rows: countRows(c), date: new Date(2026, 10, 24, 15, 40) });
   assert.match(text, /^\*Inventario\* · Guastaccesorio/);
   assert.match(text, /Productos: 2 · Unidades: 7 · Total: \*Q199\*/);
-  assert.match(text, /• Cargador: \*2\* × Q49\.50 = Q99\n/);
-  assert.match(text, /• Funda: \*5\* × Q20 = Q100/);
+  assert.match(text, /• Cargador: \*2\* × Q49\.50 = Q99 \(\d\d:\d\d\)\n/);
+  assert.match(text, /• Funda: \*5\* × Q20 = Q100 \(\d\d:\d\d\)/);
   assert.equal(normalizePhone('+502 5555-1234'), '50255551234');
   assert.equal(normalizePhone('123'), '');
   assert.match(whatsappUrl('hola ñ', '+502 5555-1234'), /^https:\/\/wa\.me\/50255551234\?text=hola%20%C3%B1$/);
   assert.match(whatsappUrl('x'), /^https:\/\/wa\.me\/\?text=x$/);
+});
+
+test('count: cada cantidad que se agrega guarda la hora y el minuto', () => {
+  const t = (h, m) => new Date(2026, 10, 24, h, m).getTime();
+  let c = emptyCount();
+  c = addItem(c, { name: 'Case', cost: 20, qty: 5, at: t(12, 10) });
+  c = addItem(c, { name: 'case', cost: 20, qty: 3, at: t(12, 14) });
+  c = addItem(c, { name: 'Funda', cost: 15, qty: 2, at: t(9, 5) });
+  const rows = countRows(c);
+  const caseRow = rows.find((r) => r.name === 'Case');
+  assert.deepEqual(caseRow.adds.map((a) => [a.q, hhmm(a.at)]), [[5, '12:10'], [3, '12:14']]);
+  assert.equal(hhmm(caseRow.lastAt), '12:14');
+  assert.equal(hhmm(rows.find((r) => r.name === 'Funda').lastAt), '09:05'); // con cero a la izquierda
+  // cantidad exacta: queda anotado el cambio
+  c = setCount(c, extraKey('Case'), 10, t(13, 0));
+  const after = countRows(c).find((r) => r.name === 'Case');
+  assert.deepEqual(after.adds.slice(-1)[0], { q: 2, at: t(13, 0), set: true });
+  // cambiar el nombre une los historiales; quitar los borra
+  c = editItem(c, extraKey('Funda'), { name: 'case', cost: 20 });
+  assert.equal(countRows(c).find((r) => r.name === 'Case').adds.length, 4);
+  c = removeFromCount(c, extraKey('Case'));
+  assert.equal(extraKey('Case') in c.log, false);
+  // un conteo guardado antes (sin historial) sigue funcionando
+  assert.equal(countRows({ items: { 'n:x': 1 }, order: ['n:x'], extras: { 'n:x': { name: 'X', price: 1 } } })[0].lastAt, null);
 });

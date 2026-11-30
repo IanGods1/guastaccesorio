@@ -87,6 +87,12 @@ async function setup(page, url) {
   log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   await addItem('Funda', 2, 15);
   await text('Tu lista (2 productos · 10 unidades · Q206.00)').waitFor();
+  const times = await page.locator('.count-list .tm').allInnerTexts();
+  assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
+  await page.locator('.list-item', { hasText: 'Costo Q22.00 c/u' }).click();
+  await text(/Se fue agregando: \d\d:\d\d \+5 · \d\d:\d\d \+3/).waitFor(); // cada cantidad con su hora
+  await btn('Cancelar').click();
+  log('cada producto muestra la hora y el minuto en que se agregó, y el detalle muestra cada cantidad con su hora');
   await shot('2-lista');
   log('se escribe el producto, cuántos hay y el costo; sube a la lista y lo del mismo nombre se suma (5 + 3 = 8; total Q206.00)');
 
