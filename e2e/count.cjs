@@ -86,15 +86,16 @@ async function setup(page, url) {
   await text('Case: 8 en la lista').waitFor(); // el mismo nombre: se suma (5 + 3 = 8)
   log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   await addItem('Funda', 2, 15);
-  await text('Tu lista (2 productos · 10 unidades · Q206.00)').waitFor();
+  await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor(); // Case: 5 × Q20 + 3 × Q22 = Q166, Funda: Q30
   const times = await page.locator('.count-list .tm').allInnerTexts();
   assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
-  await page.locator('.list-item', { hasText: 'Costo Q22.00 c/u' }).click();
-  await text(/Se fue agregando: \d\d:\d\d \+5 · \d\d:\d\d \+3/).waitFor(); // cada cantidad con su hora
+  await page.locator('.list-item', { hasText: 'Varios costos' }).click();
+  await text(/Se fue agregando: \d\d:\d\d \+5 a Q20\.00 · \d\d:\d\d \+3 a Q22\.00/).waitFor(); // cada cantidad con su hora y su costo
+  await shot('2c-editar');
   await btn('Cancelar').click();
   log('cada producto muestra la hora y el minuto en que se agregó, y el detalle muestra cada cantidad con su hora');
   await shot('2-lista');
-  log('se escribe el producto, cuántos hay y el costo; sube a la lista y lo del mismo nombre se suma (5 + 3 = 8; total Q206.00)');
+  log('se escribe el producto, cuántos hay y el costo; sube a la lista y lo del mismo nombre se suma (5 + 3 = 8; cada cantidad con su costo: Q166)');
 
   // Los productos de la tienda solo ayudan a rellenar (por nombre o por precio)
   await product.fill('carg');
@@ -134,7 +135,7 @@ async function setup(page, url) {
   assert.match(opened[0], /^https:\/\/wa\.me\/50255551234\?text=/);
   const msg = decodeURIComponent(opened[0].split('?text=')[1]);
   assert.match(msg, /Productos: 3 · Unidades: 17 · Total: \*Q/);
-  assert.match(msg, /• Case: \*8\* × Q22 = Q176/);
+  assert.match(msg, /• Case: \*8\* = Q166 \(Q20×5 \+ Q22×3\)/);
   assert.match(msg, /• Funda: \*4\* × Q15 = Q60/);
   assert.match(msg, /• Cargador: \*5\*/);
   log('el resultado se envía por WhatsApp con cada producto, cuántos hay, el costo y el total');
@@ -183,6 +184,15 @@ async function setup(page, url) {
   await cost.fill('18');
   await btn('Agregar a la lista').click();
   await text('Funda nueva: 1 en la lista').waitFor();
+  // Agregar otro costo a ese producto desde el detalle, sin poner cantidad: cuenta como 1 pieza
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).click();
+  const dlgTop = await page.locator('.dialog').boundingBox();
+  assert.ok(dlgTop.y < 300, 'la ventana de editar sale arriba, no abajo (y=' + dlgTop.y + ')');
+  await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
+  await btn('Agregar costo nuevo').click();
+  await text('Funda nueva: +1 a Q20.00').waitFor();
+  await text('Varios costos').waitFor();
+  log('en el detalle de un producto se agrega otro costo sin poner cantidad (cuenta como 1) y la ventana sale arriba');
   await qty.fill('0'); // ni cantidad ni costo: no agrega nada
   await cost.fill('');
   await btn('Agregar a la lista').click();
@@ -200,7 +210,7 @@ async function setup(page, url) {
   const opened2 = await page.evaluate(() => window.__opened);
   const msg2 = decodeURIComponent(opened2.at(-1).split('?text=')[1]);
   assert.match(msg2, /Gorra azul: \*6\* × Q25 = Q150/);
-  assert.match(msg2, /Funda nueva: \*1\* × Q18 = Q18/);
+  assert.match(msg2, /Funda nueva: \*2\* = Q38 \(Q18×1 \+ Q20×1\)/);
   assert.deepEqual(await stocks(), before); // y tampoco toca el inventario de la tienda
   log('el trabajador también puede hacer inventario (lista, resultado y WhatsApp) sin tocar la tienda');
 

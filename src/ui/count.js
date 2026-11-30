@@ -124,12 +124,37 @@ export function CountScreen(app) {
 
   function editRow(r) {
     const nm = h('input', { class: 'input', value: r.name, 'aria-label': 'Producto', autocapitalize: 'sentences' });
-    const cs = h('input', { class: 'input', inputmode: 'decimal', value: r.cost ? String(r.cost) : '', placeholder: '0.00', 'aria-label': 'Costo' });
-    const q = h('input', { class: 'input qty', inputmode: 'numeric', value: String(r.counted), 'aria-label': 'Cantidad exacta' });
+    const orig = r.mixed ? '' : r.cost ? String(r.cost) : '';
+    const cs = h('input', { class: 'input', inputmode: 'decimal', value: orig, placeholder: r.mixed ? 'Varios' : '0.00', 'aria-label': 'Costo de todas las piezas' });
+    const q = h('input', { class: 'input qty', inputmode: 'numeric', value: String(r.counted), 'aria-label': 'Cantidad exacta', onfocus: (e) => e.target.select() });
+    const nc = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'Costo Q', 'aria-label': 'Costo nuevo' });
+    const nq = h('input', { class: 'input qty', inputmode: 'numeric', placeholder: '1', 'aria-label': 'Cantidad del costo nuevo' });
     const error = h('p', { class: 'error-text' });
-    openDialog({
+    let closeDialog = () => {};
+
+    /** Otro costo para este producto, sin tocar lo ya contado: sin cantidad cuenta como 1 pieza. */
+    const addNewCost = () => {
+      const c = parseMoney(nc.value);
+      if (c === null || c <= 0) return void (error.textContent = 'Escribe el costo nuevo, por ejemplo 35.');
+      const k = nq.value.trim() === '' ? 1 : /^\d{1,5}$/.test(nq.value.trim()) ? Number(nq.value.trim()) : 0;
+      if (k < 1) return void (error.textContent = 'La cantidad debe ser 1 o más (o déjala vacía).');
+      count = addItem(count, { name: r.name, cost: c, qty: k });
+      save();
+      closeDialog();
+      renderList();
+      toast(`${r.name}: +${k} a ${money(c)}`);
+    };
+
+    const history = r.adds?.length ? `Se fue agregando: ${r.adds.map((a) => `${hhmm(a.at)} ${a.q > 0 ? '+' : ''}${a.q}${a.cost ? ` a ${money(a.cost)}` : ''}`).join(' · ')}` : '';
+    closeDialog = openDialog({
       title: r.name,
-      body: [r.adds?.length ? h('p', { class: 'small muted tm' }, `Se fue agregando: ${r.adds.map((a) => `${hhmm(a.at)} ${a.q > 0 ? '+' : ''}${a.q}`).join(' · ')}`) : null, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm), h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Costo (Q)'), cs), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cuántos hay (0 = quitar)'), q)), error],
+      body: [
+        history ? h('p', { class: 'small muted tm' }, history) : null,
+        h('div', { class: 'newcost' }, h('div', { class: 'field-label' }, 'Agregar otro costo (cuenta como 1 si no pones cantidad)'), h('div', { class: 'count-row' }, h('label', { class: 'field' }, nc), h('label', { class: 'field' }, nq), h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar costo nuevo', onclick: addNewCost }, icon('add', 22), 'Agregar'))),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm),
+        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, r.mixed ? 'Costo de todas (varios)' : 'Costo (Q)'), cs), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cuántos hay (0 = quitar)'), q)),
+        error,
+      ],
       actions: [
         { label: 'Cancelar' },
         {
@@ -137,7 +162,8 @@ export function CountScreen(app) {
           onClick: (close) => {
             if (!/^\d{1,5}$/.test(q.value.trim())) return void (error.textContent = 'Escribe un número entero.');
             const nn = nm.value.replace(/\s+/g, ' ').trim();
-            const cc = cs.value.trim() === '' ? 0 : parseMoney(cs.value);
+            const changedCost = cs.value.trim() !== orig; // solo si lo cambiaste se le pone ese costo a todas las piezas
+            const cc = !changedCost ? undefined : cs.value.trim() === '' ? 0 : parseMoney(cs.value);
             if (Number(q.value.trim()) === 0) count = removeFromCount(count, r.id);
             else {
               if (!nn) return void (error.textContent = 'Escribe el producto.');
@@ -172,7 +198,7 @@ export function CountScreen(app) {
       rows.length
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
-            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
+            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.mixed ? `Varios costos (prom. ${money(r.cost)}) · ${money(r.subtotal)}` : r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
             bigButton('Terminar y ver el resultado', () => ((state.phase = 'result'), render()), { icon: 'check' }),
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),
           ]
@@ -202,7 +228,7 @@ export function CountScreen(app) {
     clear(
       main,
       h('div', { class: 'card step' }, h('div', { class: 'step-title' }, 'Resultado del inventario'), h('div', { class: 'ov-total' }, h('span', null, 'Productos'), h('b', null, String(t.products))), h('div', { class: 'ov-total' }, h('span', null, 'Unidades'), h('b', null, String(t.units))), t.value ? h('div', { class: 'ov-total' }, h('span', null, 'Total (cantidad × costo)'), h('b', null, money(t.value))) : null),
-      h('div', { class: 'card' }, [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((r) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, r.name, r.cost ? h('span', { class: 'small muted' }, `  ${money(r.cost)} c/u`) : null, r.lastAt ? h('span', { class: 'tm' }, `  ${hhmm(r.lastAt)}`) : null), r.cost ? h('span', { class: 'small muted' }, money(r.subtotal)) : null, h('b', null, String(r.counted))))),
+      h('div', { class: 'card' }, [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((r) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, r.name, r.mixed ? h('span', { class: 'small muted' }, `  ${r.costGroups.map((g) => `${money(g.cost)}×${g.qty}`).join(' + ')}`) : r.cost ? h('span', { class: 'small muted' }, `  ${money(r.cost)} c/u`) : null, r.lastAt ? h('span', { class: 'tm' }, `  ${hhmm(r.lastAt)}`) : null), r.cost || r.mixed ? h('span', { class: 'small muted' }, money(r.subtotal)) : null, h('b', null, String(r.counted))))),
       h('div', { class: 'card step' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Enviar a este WhatsApp'), waNumber), bigButton('Enviar por WhatsApp', send, { icon: 'phone' }), bigButton('Copiar el resultado', copy, { outline: true, small: true })),
       bigButton('Seguir contando', () => ((state.phase = 'count'), render()), { outline: true }),
       bigButton('Empezar un inventario nuevo', async () => (await confirmDialog({ title: 'Inventario nuevo', text: 'Se borra el conteo actual. Manda el resultado antes si lo necesitas. ¿Seguro?', confirmText: 'Empezar de cero' })) && ((count = emptyCount()), save(), (state.phase = 'count'), render()), { outline: true, danger: true, small: true }),

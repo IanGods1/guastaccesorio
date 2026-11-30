@@ -21,29 +21,35 @@ export const isExtra = (id) => String(id).startsWith('n:');
 
 /**
  * Apunta un producto: nombre, cuántos hay y costo. Si ya lo apuntaste (mismo nombre) se suman las
- * cantidades; se conserva el nombre como se escribió primero y queda el último costo.
+ * cantidades y **cada cantidad conserva su propio costo** (5 a Q20 + 3 a Q22 = Q166); se conserva el
+ * nombre como se escribió primero y el último costo queda como el "actual".
  */
 export function addItem(count, { name, cost = 0, qty, at = Date.now() }) {
   const key = extraKey(name);
   const clean = String(name).replace(/\s+/g, ' ').trim();
   const extras = { ...(count.extras ?? {}), [key]: { name: count.extras?.[key]?.name ?? clean, price: round2(cost) } };
   const items = { ...count.items, [key]: (count.items[key] ?? 0) + qty };
-  return { ...count, extras, items, log: addLog(count, key, { q: qty, at }), order: [key, ...count.order.filter((x) => x !== key)] };
+  return { ...count, extras, items, log: addLog(count, key, { q: qty, at, cost: round2(cost) }), order: [key, ...count.order.filter((x) => x !== key)] };
 }
 
-/** Cambia el nombre y el costo de un renglón (si el nombre ya existe en otro renglón, se unen). */
+/**
+ * Cambia el nombre de un renglón (si el nombre ya existe en otro renglón, se unen) y, si se da `cost`, el costo
+ * de TODAS sus piezas. Sin `cost`, cada cantidad conserva el costo con que se agregó.
+ */
 export function editItem(count, key, { name, cost }) {
   if (!count.extras?.[key]) return count;
   const nk = extraKey(name);
   const clean = String(name).replace(/\s+/g, ' ').trim();
-  if (nk === key) return { ...count, extras: { ...count.extras, [key]: { name: clean, price: round2(cost) } } };
+  const reprice = (list) => (cost === undefined ? list : list.map((e) => ({ ...e, cost: round2(cost) })));
+  const price = cost === undefined ? count.extras[key].price : round2(cost);
+  if (nk === key) return { ...count, extras: { ...count.extras, [key]: { name: clean, price } }, log: { ...(count.log ?? {}), [key]: reprice(count.log?.[key] ?? []) } };
   const { [key]: _old, ...extras } = count.extras;
   const { [key]: qty, ...items } = count.items;
   const { [key]: movedLog = [], ...restLog } = count.log ?? {};
   return {
     ...count,
-    log: { ...restLog, [nk]: [...(restLog[nk] ?? []), ...movedLog].sort((a, b) => a.at - b.at) },
-    extras: { ...extras, [nk]: { name: extras[nk]?.name ?? clean, price: round2(cost) } },
+    log: { ...restLog, [nk]: reprice([...(restLog[nk] ?? []), ...movedLog].sort((a, b) => a.at - b.at)) },
+    extras: { ...extras, [nk]: { name: extras[nk]?.name ?? clean, price } },
     items: { ...items, [nk]: (items[nk] ?? 0) + qty },
     order: [nk, ...count.order.filter((x) => x !== key && x !== nk)],
   };
@@ -53,7 +59,7 @@ export function editItem(count, key, { name, cost }) {
 export function setCount(count, id, qty, at = Date.now()) {
   if (!(qty > 0)) return removeFromCount(count, id);
   const delta = qty - (count.items[id] ?? 0);
-  return { ...count, items: { ...count.items, [id]: qty }, log: delta ? addLog(count, id, { q: delta, at, set: true }) : count.log, order: count.order.includes(id) ? count.order : [id, ...count.order] };
+  return { ...count, items: { ...count.items, [id]: qty }, log: delta ? addLog(count, id, { q: delta, at, set: true, cost: count.extras?.[id]?.price ?? 0 }) : count.log, order: count.order.includes(id) ? count.order : [id, ...count.order] };
 }
 
 export function removeFromCount(count, id) {
@@ -89,7 +95,18 @@ export function countRows(count) {
       const cost = e?.price ?? 0;
       const counted = count.items[id];
       const adds = count.log?.[id] ?? [];
-      return { id, name: e?.name ?? '(producto)', cost, counted, subtotal: round2(counted * cost), legacy: !e, adds, lastAt: adds.length ? adds[adds.length - 1].at : null };
+      // Cada cantidad con su costo; si el historial no cuadra (conteos viejos), cantidad × costo actual.
+      const exact = adds.length > 0 && adds.every((a) => typeof a.cost === 'number') && adds.reduce((t, a) => t + a.q, 0) === counted;
+      const subtotal = exact ? round2(adds.reduce((t, a) => t + a.q * a.cost, 0)) : round2(counted * cost);
+      const costs = exact ? [...new Set(adds.map((a) => a.cost))] : [cost];
+      const mixed = costs.length > 1;
+      const groups = new Map();
+      if (exact) for (const a of adds) groups.set(a.cost, (groups.get(a.cost) ?? 0) + a.q);
+      return {
+        id, name: e?.name ?? '(producto)', cost: mixed ? round2(subtotal / counted) : cost, counted, subtotal, mixed,
+        costGroups: [...groups.entries()].filter(([, n]) => n !== 0).map(([c, n]) => ({ cost: c, qty: n })),
+        legacy: !e, adds, lastAt: adds.length ? adds[adds.length - 1].at : null,
+      };
     });
 }
 
@@ -105,7 +122,8 @@ export function whatsappText({ rows, date = new Date(), title = 'Inventario' }) 
   const when = date.toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const lines = [`*${title}* · Guastaccesorio`, when, '', `Productos: ${t.products} · Unidades: ${t.units}${t.value ? ` · Total: *${q(t.value)}*` : ''}`, ''];
   for (const r of [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es'))) {
-    lines.push(`• ${r.name}: *${r.counted}*${r.cost ? ` × ${q(r.cost)} = ${q(r.subtotal)}` : ''}${r.lastAt ? ` (${hhmm(r.lastAt)})` : ''}`);
+    const money = r.mixed ? ` = ${q(r.subtotal)} (${r.costGroups.map((g) => `${q(g.cost)}×${g.qty}`).join(' + ')})` : r.cost ? ` × ${q(r.cost)} = ${q(r.subtotal)}` : '';
+    lines.push(`• ${r.name}: *${r.counted}*${money}${r.lastAt ? ` (${hhmm(r.lastAt)})` : ''}`);
   }
   return lines.join('\n');
 }

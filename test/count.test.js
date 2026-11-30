@@ -9,12 +9,14 @@ test('count: cada producto lleva nombre, cuántos hay y costo; el mismo nombre s
   c = addItem(c, { name: '  funda ', cost: 22.5, qty: 3 }); // mismo nombre (otra mayúscula/espacios): se suma
   assert.equal(c.items[extraKey('Funda')], 8);
   assert.equal(c.extras[extraKey('Funda')].name, 'Funda'); // conserva cómo se escribió primero
-  assert.equal(c.extras[extraKey('Funda')].price, 22.5); // y queda el último costo
+  assert.equal(c.extras[extraKey('Funda')].price, 22.5); // y el último costo queda como el "actual"
   assert.deepEqual(c.order, [extraKey('Funda'), extraKey('Cargador')]); // el último apuntado primero
   assert.ok(isExtra(extraKey('x')));
   const rows = countRows(c);
-  assert.deepEqual(rows.map((r) => [r.name, r.counted, r.cost, r.subtotal]), [['Funda', 8, 22.5, 180], ['Cargador', 2, 50, 100]]);
-  assert.deepEqual(countTotals(rows), { products: 2, units: 10, value: 280 });
+  // Funda: 5 a Q20 + 3 a Q22.50 = Q167.50 (cada cantidad con su costo); costo por pieza promedio Q20.94
+  assert.deepEqual(rows.map((r) => [r.name, r.counted, r.cost, r.subtotal, r.mixed]), [['Funda', 8, 20.94, 167.5, true], ['Cargador', 2, 50, 100, false]]);
+  assert.deepEqual(rows[0].costGroups, [{ cost: 20, qty: 5 }, { cost: 22.5, qty: 3 }]);
+  assert.deepEqual(countTotals(rows), { products: 2, units: 10, value: 267.5 });
 });
 
 test('count: acentos, cantidades exactas, editar y quitar', () => {
@@ -70,7 +72,7 @@ test('count: cada cantidad que se agrega guarda la hora y el minuto', () => {
   // cantidad exacta: queda anotado el cambio
   c = setCount(c, extraKey('Case'), 10, t(13, 0));
   const after = countRows(c).find((r) => r.name === 'Case');
-  assert.deepEqual(after.adds.slice(-1)[0], { q: 2, at: t(13, 0), set: true });
+  assert.deepEqual(after.adds.slice(-1)[0], { q: 2, at: t(13, 0), set: true, cost: 20 });
   // cambiar el nombre une los historiales; quitar los borra
   c = editItem(c, extraKey('Funda'), { name: 'case', cost: 20 });
   assert.equal(countRows(c).find((r) => r.name === 'Case').adds.length, 4);
@@ -78,4 +80,27 @@ test('count: cada cantidad que se agrega guarda la hora y el minuto', () => {
   assert.equal(extraKey('Case') in c.log, false);
   // un conteo guardado antes (sin historial) sigue funcionando
   assert.equal(countRows({ items: { 'n:x': 1 }, order: ['n:x'], extras: { 'n:x': { name: 'X', price: 1 } } })[0].lastAt, null);
+});
+
+test('count: agregar otro costo a un producto y corregir costos', () => {
+  const t = (h, m) => new Date(2026, 10, 24, h, m).getTime();
+  let c = addItem(emptyCount(), { name: 'Case', cost: 20, qty: 5, at: t(12, 0) });
+  c = addItem(c, { name: 'Case', cost: 35, qty: 1, at: t(12, 5) }); // un costo nuevo, una pieza (sin escribir cantidad)
+  const row = countRows(c)[0];
+  assert.equal(row.counted, 6);
+  assert.equal(row.subtotal, 135); // 5 × 20 + 1 × 35
+  assert.equal(row.mixed, true);
+  const text = whatsappText({ rows: [row], date: new Date(2026, 10, 24, 12, 6) });
+  assert.match(text, /• Case: \*6\* = Q135 \(Q20×5 \+ Q35×1\) \(12:05\)/);
+  // cambiar solo el nombre NO cambia los costos de cada cantidad
+  let c2 = editItem(c, extraKey('Case'), { name: 'Case azul' });
+  assert.equal(countRows(c2)[0].subtotal, 135);
+  // dar un costo nuevo cambia el de todas las piezas
+  c2 = editItem(c, extraKey('Case'), { name: 'Case', cost: 10 });
+  assert.equal(countRows(c2)[0].subtotal, 60);
+  assert.equal(countRows(c2)[0].mixed, false);
+  // cantidad exacta menor: queda como un movimiento negativo con el costo actual
+  let c3 = setCount(c, extraKey('Case'), 4, t(13, 0));
+  assert.equal(countRows(c3)[0].counted, 4);
+  assert.equal(countRows(c3)[0].subtotal, 135 - 2 * 35);
 });

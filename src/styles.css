@@ -475,3 +475,12 @@ body::before {
 .count-list .list-item { padding: 9px 14px; }
 
 .tm { font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+/* ---------- Ventanas con campos: arriba, no abajo (el teclado las tapaba) ---------- */
+@media (max-width: 559px) {
+  .backdrop:has(.dialog input, .dialog select, .dialog textarea) { align-items: flex-start; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; }
+  .backdrop:has(.dialog input, .dialog select, .dialog textarea) .dialog { border-radius: 24px; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); animation: dropin 0.25s ease; }
+}
+@keyframes dropin { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+.newcost { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--primary) 10%, transparent); border: 1px solid var(--glass-border); }
+.newcost .count-row { grid-template-columns: 1.3fr 0.8fr auto; }
