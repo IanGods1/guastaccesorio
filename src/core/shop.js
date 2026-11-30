@@ -172,8 +172,8 @@ export function dayOverview(moves, closings, day) {
 
 // ---------------------------------------------------------------- Documentos a guardar
 
-export function saleDoc({ product, qty, price, caja, day, by, at = Date.now() }) {
-  return { productId: product.id, productName: product.name, kind: 'sale', qty, price: round2(price), caja, day, by, at };
+export function saleDoc({ product, qty, price, caja, day, by, costCode = '', at = Date.now() }) {
+  return { productId: product.id, productName: product.name, kind: 'sale', qty, price: round2(price), caja, day, by, at, ...(costCode ? { costCode } : {}) };
 }
 
 export function stockDoc({ product, qty, kind, by, at = Date.now() }) {

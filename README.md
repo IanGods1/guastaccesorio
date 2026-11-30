@@ -62,13 +62,10 @@ Cada producto tiene tres precios: **costo** (lo que te cuesta; **solo el adminis
 
 ## Código de costo (letras) y Capital
 
-**Publica otra vez `firestore.rules`** (agrega `capital` y `purchases`, solo para el administrador).
+**Publica otra vez `firestore.rules`** (agrega `capital` y `purchases`, solo para el administrador, y permite el costo en letras en las ventas).
 
 - **Código de costo:** el costo se muestra con letras con la clave **SUMEXICANO** (S=0 U=1 M=2 E=3 X=4 I=5 C=6 A=7 N=8 O=9; ej. Q15 = UI, Q80 = NS, Q30.67 = ES.CA). El trabajador ve el código (nunca el número, que sigue guardado aparte solo para el administrador) en Ventas, Precios e Inventario. Al escribir el costo de un producto se puede usar el número o las letras, y la app muestra la conversión. *Inventario → Poner código de costo a N productos* lo agrega a los que ya tenían costo. La clave está en `src/core/costcode.js`. Es solo una forma de disimular el costo, no una protección fuerte.
-- **Capital** (botón solo para el administrador): capital total y resumen del mes (ventas, costo de lo vendido, ganancia, compras), por categoría. Dos formas de llevar cada categoría:
-  - **Por capital** ("bolsa", ej. Protectores, Case): sin contar piezas. Pones el capital que tienes hoy; desde ese día baja por el **costo** de lo que se vende (el costo del producto, o un % del precio de venta si no tiene) y sube con las **compras** que anotes. Sus productos no muestran existencias.
-  - **Por productos** (las demás): capital = existencias × costo. En Inventario, *Anotar compra de este producto* (piezas y total pagado) suma las existencias, actualiza el costo con el **promedio** y anota la compra.
-  Si hay ventas sin costo, la pantalla avisa. Prueba: `npm run build:test && NODE_PATH=$(npm root -g) node e2e/capital.cjs`.
+- **Capital** (botón solo para el administrador) es para **Case y Protectores** ("por capital", sin contar piezas): se crea la bolsa con el capital que tienes hoy (*Agregar una categoría por capital*). **Quien vende un Case escribe el costo en letras que trae la pieza** (ej. UI = Q15) y el precio al que lo vendió; el capital baja por ese **costo** (5 de UI + 3 de MI = 5×15 + 3×25), no por lo cobrado. *Subir capital* suma una compra (ej. Q3,000). La pantalla muestra el capital que queda, lo vendido por costo en letras y por caja, el dinero que entró, la ganancia y el capital subido, por mes. Si una venta de la bolsa no trae el costo en letras, se toma el costo del producto o un % que se puede poner al crear la bolsa (si no hay ninguno, la pantalla avisa). Los productos de la bolsa no cuentan piezas. Las demás categorías se controlan por productos en Inventario; ahí, *Anotar compra de este producto* (piezas y total pagado) suma existencias y actualiza el costo con el promedio. Prueba: `npm run build:test && NODE_PATH=$(npm root -g) node e2e/capital.cjs`.
 
 ## Códigos de barras y etiquetas
 

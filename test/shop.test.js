@@ -253,7 +253,7 @@ test('shop: capital por categoría y compras de mercadería (solo administrador)
   const p = rep.categories.find((c) => c.category === 'Protectores');
   assert.equal(p.capital, 20000 + 700 - 700); // vendió 100 × costo 7 = 700 (el producto sí tiene costo)
   assert.equal(p.month.income, 2000);
-  assert.equal(rep.categories.find((c) => c.category === 'Cargadores').capital, 920.1); // 30 × 30.67
+  assert.equal(rep.categories.some((c) => c.category === 'Cargadores'), false); // lo de por productos no entra aquí
 
   // El trabajador nunca recibe capital ni compras, ni puede escribirlos
   assert.equal(workerSawCapital, false);
@@ -264,4 +264,20 @@ test('shop: capital por categoría y compras de mercadería (solo administrador)
   await a.removeCapital('Protectores');
   assert.equal(a.products[prot.id].pool, false);
   assert.equal('protectores' in cloud.capital, false);
+});
+
+test('shop: el costo en letras de una venta solo admite letras (y el trabajador puede mandarlo)', async () => {
+  const cloud = newCloud();
+  const admin = new MemoryBackend(cloud);
+  await admin.createOrSignInAdmin('adm');
+  await admin.writeInitialConfig('tok', 'salt', 1);
+  const worker = new MemoryBackend(cloud);
+  await worker.startWorkerSession('tok');
+  const w = new ShopStore(worker);
+  const product = { id: 'p', name: 'Case' };
+  await w.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', costCode: 'UI' });
+  assert.equal(Object.values(cloud.moves)[0].costCode, 'UI');
+  await assert.rejects(() => w.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', costCode: '15; DROP' }));
+  await assert.rejects(() => w.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', costCode: 'ABCDEFGHIJKLM' })); // muy largo
+  assert.equal(Object.keys(cloud.moves).length, 1);
 });

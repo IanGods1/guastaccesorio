@@ -17,16 +17,29 @@ test('capital: el ejemplo de los protectores (capital 20,000 + compra 700 − co
   assert.equal(r.totals.capital, 17700);
 });
 
-test('capital: las categorías por productos valen existencias × costo, y se suman al total', () => {
-  const costs = { c1: 30 };
+test('capital: el costo sale del código en letras que pone quien vende (5 de UI y 3 de otro)', () => {
+  const codedSale = (qty, price, costCode, day) => ({ kind: 'sale', productId: 'p1', productName: 'Case', qty, price, day, costCode, caja: '1' });
+  const moves = {
+    a: codedSale(5, 70, 'UI', '2026-11-05'), // costo 15 c/u
+    b: codedSale(3, 40, 'MI', '2026-11-06'), // costo 25 c/u
+    c: { ...codedSale(2, 60, 'AS', '2026-11-07'), caja: '2' }, // costo 70 c/u, otra caja
+  };
+  const r = capitalReport({ products, moves, costOf: () => 0, capitals: POOL, purchases: { x: { category: 'Protectores', amount: 3000, day: '2026-11-10' } }, month: '2026-11' });
+  const p = r.categories[0];
+  assert.equal(p.month.cogs, 5 * 15 + 3 * 25 + 2 * 70); // 75 + 75 + 140 = 290
+  assert.equal(p.capital, 20000 + 3000 - 290);
+  assert.equal(p.month.income, 5 * 70 + 3 * 40 + 2 * 60);
+  assert.deepEqual(p.byCode.map((x) => [x.code, x.qty, x.cost]), [['AS', 2, 140], ['UI', 5, 75], ['MI', 3, 75]].sort((a, b) => b[2] - a[2] || 0));
+  assert.deepEqual(p.byCaja.map((x) => [x.caja, x.qty, x.cost]), [['1', 8, 150], ['2', 2, 140]]);
+  assert.equal(p.month.unknown, 0);
+});
+
+test('capital: solo se muestran las categorías por capital', () => {
   const moves = { a: sale('c1', 'Cargador', 1, 50, '2026-11-03') };
-  const r = capitalReport({ products, moves, costOf: (id) => costs[id] ?? 0, stocks: { c1: 19 }, capitals: POOL, purchases: {}, month: '2026-11' });
-  const c = r.categories.find((x) => x.category === 'Cargadores');
-  assert.equal(c.mode, 'items');
-  assert.equal(c.capital, 570); // 19 × 30 (20 cargadores = 600, se vendió 1)
-  assert.deepEqual(c.month, { income: 50, cogs: 30, profit: 20, purchases: 0, sales: 1, unknown: 0 });
-  assert.equal(r.totals.capital, 20570); // 20000 de la bolsa + 570
-  assert.equal(r.totals.month.income, 50);
+  const r = capitalReport({ products, moves, costOf: () => 30, stocks: { c1: 19 }, capitals: POOL, purchases: {}, month: '2026-11' });
+  assert.deepEqual(r.categories.map((c) => c.category), ['Protectores']);
+  assert.equal(r.totals.capital, 20000);
+  assert.equal(r.totals.month.income, 0);
 });
 
 test('capital: lo anterior a la fecha del capital no cuenta; otro mes aparte', () => {
@@ -35,7 +48,7 @@ test('capital: lo anterior a la fecha del capital no cuenta; otro mes aparte', (
   const p = r.categories.find((c) => c.category === 'Protectores');
   assert.equal(p.capital, 900); // 1000 − 10×10; la venta y la compra de octubre no cuentan
   assert.equal(p.month.income, 200);
-  const oct = capitalReport({ products, moves, costOf: () => 10, capitals: {}, purchases: {}, month: '2026-10' });
+  const oct = capitalReport({ products, moves, costOf: () => 10, capitals: { protectores: { category: 'Protectores', initial: 1000, since: '2026-11-01' } }, purchases: {}, month: '2026-10' });
   assert.equal(oct.categories.find((c) => c.category === 'Protectores').month.income, 200);
 });
 
@@ -45,9 +58,7 @@ test('capital: sin costo se usa el % de la bolsa; si tampoco, se avisa', () => {
   const p = r.categories.find((c) => c.category === 'Protectores');
   assert.equal(p.cogs, 70); // 10 × (20 × 35%)
   assert.equal(p.capital, 930);
-  const c = r.categories.find((x) => x.category === 'Cargadores');
-  assert.equal(c.month.unknown, 3);
-  assert.deepEqual(c.unknownProducts, ['Cargador']);
+  assert.equal(p.month.unknown, 0);
 });
 
 test('capital: costo promedio al comprar, ids y meses', () => {

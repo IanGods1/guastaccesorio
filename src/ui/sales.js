@@ -3,6 +3,7 @@
 import { h, clear, icon, appBar, bigButton, choiceRow, emptyState, openDialog, toast } from './dom.js';
 import { normalizeCode } from '../core/barcode.js';
 import { openScanner, scanButton } from './scanner.js';
+import { decodeCost } from '../core/costcode.js';
 import { profitOf, money, parseMoney, parseQty, dayString, stockMap, daySales, byProduct, dayOverview, searchProducts, CAJAS, CAJA_NAMES, NO_CATEGORY } from '../core/shop.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -46,6 +47,8 @@ export function SalesScreen(app) {
   });
   const qty = h('input', { class: 'input qty', type: 'text', inputmode: 'numeric', value: '1', 'aria-label': 'Cantidad' });
   const price = h('input', { class: 'input', type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Precio de cada uno' });
+  // Productos de una categoría por capital (Case, Protectores): quien vende pone el código de costo (letras) de la pieza.
+  const costCode = h('input', { class: 'input', placeholder: 'Ej. UI', autocapitalize: 'characters', 'aria-label': 'Costo en letras', oninput: () => (costCode.value = costCode.value.toUpperCase()) });
   const dateInput = h('input', { class: 'input', type: 'date', value: dayString(), max: dayString(), onchange: (e) => ((state.dayOverride = e.target.value && e.target.value !== dayString() ? e.target.value : null), render()) });
 
   const cajaRow = choiceRow({
@@ -70,6 +73,7 @@ export function SalesScreen(app) {
   const stockOfProduct = (id) => stockMap(shop.moves)[id] ?? 0;
 
   const pickerHost = h('div', { class: 'stack' });
+  const codeHost = h('div');
 
   function choose(p) {
     state.productId = p.id;
@@ -92,6 +96,7 @@ export function SalesScreen(app) {
   function renderPicker() {
     const stocks = stockMap(shop.moves);
     const chosen = shop.products[state.productId];
+    clear(codeHost, chosen?.pool ? h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Costo en letras (lo trae la pieza)'), costCode) : null);
     if (state.productId && !chosen) state.productId = '';
     const q = search.value.trim();
     const found = searchProducts(shop.productList(), q).slice(0, 12);
@@ -131,11 +136,17 @@ export function SalesScreen(app) {
     if (!product) return toast('Elige el producto');
     if (q === null) return toast('Escribe la cantidad (1 o más)');
     if (pr === null) return toast('Escribe el precio, por ejemplo 50 o 49.50');
+    const code = costCode.value.trim().toUpperCase();
+    if (product.pool) {
+      if (!code) return toast('Escribe el costo en letras que trae la pieza (ej. UI)');
+      if (decodeCost(code) === null) return toast('Ese costo en letras no es válido. Usa solo las letras SUMEXICANO (ej. UI).', 5000);
+    }
     const left = stockOfProduct(product.id);
     const ok = await ask({
       title: '¿Anotar esta venta?',
       body: [
         h('p', { class: 'bold' }, `${q} × ${product.name} a ${money(pr)} = ${money(q * pr)}`),
+        product.pool ? h('p', null, `Costo: ${code}`) : null,
         h('p', null, `Caja ${state.caja}. Después de anotarla no se puede cambiar ni borrar.`),
         product.give && pr < product.give ? h('p', { class: 'warn' }, `Ojo: el precio está por debajo de lo más bajo que se puede dar (${money(product.give)}).`) : null,
         !product.pool && q > left ? h('p', { class: 'warn' }, `Ojo: en el inventario ${left <= 0 ? 'no hay' : `solo hay ${left}`}. Revisa la cantidad.`) : null,
@@ -143,8 +154,9 @@ export function SalesScreen(app) {
       confirmText: 'Sí, anotar',
     });
     if (!ok) return;
-    shop.recordSale({ product, qty: q, price: pr, caja: state.caja, day: day(), by }).catch(() => {});
+    shop.recordSale({ product, qty: q, price: pr, caja: state.caja, day: day(), by, costCode: product.pool ? code : '' }).catch(() => {});
     qty.value = '1';
+    costCode.value = '';
     toast(`Anotado: ${q} × ${product.name}`);
   }
 
@@ -314,6 +326,7 @@ export function SalesScreen(app) {
             h('div', { class: 'step-title' }, `Anotar una venta · Caja ${state.caja}`),
             h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), h('div', { class: 'search-row' }, search, scanButton(() => openScanner({ onCode: (c) => onEnter(c) })))),
             pickerHost,
+            codeHost,
             h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cantidad'), qty), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Precio de cada uno (Q)'), price)),
             bigButton('Anotar venta', sell, { icon: 'add' }),
           ),
@@ -351,7 +364,7 @@ export function SalesScreen(app) {
                 h(
                   'div',
                   { class: 'list-item' },
-                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, `${s.qty} × ${s.productName}`), h('div', { class: 'li-sub' }, `${money(s.price)} c/u · ${fmtTime(s.at)}`)),
+                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, `${s.qty} × ${s.productName}`), h('div', { class: 'li-sub' }, `${money(s.price)} c/u${s.costCode ? ` · costo ${s.costCode}` : ''} · ${fmtTime(s.at)}`)),
                   h('b', null, money(s.qty * s.price)),
                   isAdmin ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar venta', style: { color: 'var(--error)' }, onclick: () => removeSale(s) }, icon('delete')) : null,
                 ),

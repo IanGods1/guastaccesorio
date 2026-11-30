@@ -162,8 +162,8 @@ export class MemoryBackend {
     const d = w.doc;
     if (d === null || w.id in col) return false; // no borra ni edita
     if (w.col === 'moves') {
-      const keys = ['productId', 'productName', 'kind', 'qty', 'price', 'caja', 'day', 'by', 'at'];
-      return Object.keys(d).every((k) => keys.includes(k)) && d.kind === 'sale' && d.by === 'worker' && Number.isInteger(d.qty) && d.qty > 0 && d.qty <= 1000 && typeof d.price === 'number' && d.price >= 0 && ['1', '2'].includes(d.caja) && typeof d.day === 'string' && d.day.length === 10 && !((`${d.day}_${d.caja}`) in (this.cloud.closings ?? {}));
+      const keys = ['productId', 'productName', 'kind', 'qty', 'price', 'caja', 'day', 'by', 'at', 'costCode'];
+      return Object.keys(d).every((k) => keys.includes(k)) && (d.costCode === undefined || (typeof d.costCode === 'string' && /^[A-Za-z.]{1,12}$/.test(d.costCode))) && d.kind === 'sale' && d.by === 'worker' && Number.isInteger(d.qty) && d.qty > 0 && d.qty <= 1000 && typeof d.price === 'number' && d.price >= 0 && ['1', '2'].includes(d.caja) && typeof d.day === 'string' && d.day.length === 10 && !((`${d.day}_${d.caja}`) in (this.cloud.closings ?? {}));
     }
     if (w.col === 'closings') {
       const keys = ['day', 'caja', 'fondo', 'sold', 'count', 'by', 'at'];

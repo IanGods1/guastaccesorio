@@ -1,4 +1,5 @@
-// Capital (solo administrador): cuánto tienes invertido por categoría, lo vendido, lo comprado y la ganancia del mes.
+// Capital (solo administrador) de las categorías por capital (Case, Protectores…): cuánto capital queda, cuánto se
+// vendió (por el costo en letras que pone quien vende), el capital que subes y la ganancia del mes.
 import { h, clear, icon, appBar, bigButton, emptyState, openDialog, toast, confirmDialog } from './dom.js';
 import { money, parseMoney, dayString, stockMap, CATEGORIES } from '../core/shop.js';
 import { capitalReport, monthOf, shiftMonth } from '../core/capital.js';
@@ -55,27 +56,27 @@ export function CapitalScreen(app) {
 
   /** Compra de mercadería para una categoría por capital. */
   function purchaseDialog(category) {
-    const amount = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'ej. 700', 'aria-label': 'Monto de la compra' });
+    const amount = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'ej. 3000', 'aria-label': 'Monto de la compra' });
     const note = h('input', { class: 'input', placeholder: 'ej. Protectores 9D', 'aria-label': 'Detalle de la compra' });
     const error = h('p', { class: 'error-text' });
     openDialog({
-      title: `Compra de ${category}`,
+      title: `Subir capital de ${category}`,
       body: [
-        h('p', { class: 'small muted' }, 'Lo que pagaste por mercadería de esta categoría. Se suma a su capital.'),
-        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Monto (Q)'), amount),
+        h('p', { class: 'small muted' }, 'Lo que pagaste por mercadería nueva de esta categoría (por ejemplo una compra de Q3,000). Se suma a su capital.'),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Cuánto subes al capital (Q)'), amount),
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Detalle (opcional)'), note),
         error,
       ],
       actions: [
         { label: 'Cancelar' },
         {
-          label: 'Anotar compra',
+          label: 'Subir capital',
           onClick: (close) => {
             const a = parseMoney(amount.value);
-            if (a === null || a <= 0) return void (error.textContent = 'Escribe cuánto pagaste, por ejemplo 700.');
+            if (a === null || a <= 0) return void (error.textContent = 'Escribe cuánto subes, por ejemplo 3000.');
             shop.addPurchase({ category, amount: a, note: note.value.trim() }).catch(() => {});
             close();
-            toast(`Compra anotada: ${money(a)}`);
+            toast(`Capital subido: ${money(a)}`);
           },
         },
       ],
@@ -88,24 +89,22 @@ export function CapitalScreen(app) {
   }
 
   function card(c) {
-    const pool = c.mode === 'pool';
     const monthPurchases = Object.entries(shop.purchases).filter(([, p]) => (p.category || '') === (c.category === 'Sin categoría' ? '' : c.category) && monthOf(p.day) === month).sort((a, b) => b[1].at - a[1].at);
     return h(
       'div',
       { class: 'card step' },
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, h('b', { class: 'li-title' }, c.category), h('span', { class: `badge${pool ? '' : ' glass'}`, style: { marginLeft: '8px' } }, pool ? 'Por capital' : 'Por productos')), h('b', { class: 'price-big' }, money(c.capital))),
-      pool
-        ? h('div', { class: 'small muted' }, `Capital de hoy ${money(c.initial)} (desde ${c.since}) + compras ${money(c.purchases)} − costo de lo vendido ${money(c.cogs)}`)
-        : h('div', { class: 'small muted' }, `${plural(c.products, 'producto', 'productos')} · existencias × costo`),
-      h('div', { class: 'ov-total' }, h('span', null, 'Este mes vendido'), h('b', null, money(c.month.income))),
-      h('div', { class: 'ov-total' }, h('span', null, 'Costo de lo vendido'), h('b', null, money(c.month.cogs))),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, h('b', { class: 'li-title' }, c.category), h('div', { class: 'small muted' }, 'Capital que queda')), h('b', { class: 'price-big' }, money(c.capital))),
+      h('div', { class: 'small muted' }, `Capital de hoy ${money(c.initial)} (desde ${c.since}) + capital subido ${money(c.purchases)} − costo de lo vendido ${money(c.cogs)}`),
+      h('div', { class: 'section-title' }, `Lo que se vendió en ${fmtMonth(month)}`),
+      h('div', { class: 'ov-total' }, h('span', null, `Capital vendido (${plural(c.month.sales, 'pieza', 'piezas')})`), h('b', null, money(c.month.cogs))),
+      h('div', { class: 'ov-total' }, h('span', null, 'Dinero que entró'), h('b', null, money(c.month.income))),
       h('div', { class: 'ov-total' }, h('span', null, 'Ganancia'), h('b', null, money(c.month.profit))),
-      c.month.purchases ? h('div', { class: 'ov-total' }, h('span', null, 'Compras del mes'), h('b', null, money(c.month.purchases))) : null,
-      c.month.unknown ? h('p', { class: 'warn' }, `${plural(c.month.unknown, 'venta', 'ventas')} sin costo (${c.unknownProducts.slice(0, 4).join(', ')}${c.unknownProducts.length > 4 ? '…' : ''}). ${pool ? 'Ponles costo o un % de costo.' : 'Ponles su costo en Inventario.'}`) : null,
-      monthPurchases.length ? h('details', null, h('summary', { class: 'small' }, `Compras de ${fmtMonth(month)} (${monthPurchases.length})`), monthPurchases.map(([id, p]) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, `${p.day}${p.note ? ` · ${p.note}` : ''}${p.units ? ` · ${p.units} pzas` : ''}`), h('b', null, money(p.amount)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar compra', style: { color: 'var(--error)' }, onclick: () => removePurchase(id, p) }, icon('delete'))))) : null,
-      pool
-        ? h('div', { class: 'row' }, bigButton('Anotar compra', () => purchaseDialog(c.category), { small: true, outline: true }), bigButton('Cambiar capital', () => poolDialog(c.category), { small: true, outline: true }))
-        : h('div', { class: 'row' }, bigButton('Llevar por capital', () => poolDialog(c.category), { small: true, outline: true }), bigButton('Ver productos', () => app.router.go('/inventory'), { small: true, outline: true })),
+      c.month.purchases ? h('div', { class: 'ov-total' }, h('span', null, 'Capital subido este mes'), h('b', null, money(c.month.purchases))) : null,
+      c.byCode.length ? h('details', { open: true }, h('summary', { class: 'small' }, 'Por costo en letras'), c.byCode.map((x) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, h('b', null, x.code), `  × ${x.qty}`), h('span', { class: 'small muted' }, `vendido ${money(x.income)}`), h('b', null, `costo ${money(x.cost)}`)))) : null,
+      c.byCaja.length ? h('details', null, h('summary', { class: 'small' }, 'Por caja'), c.byCaja.map((x) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, `Caja ${x.caja}`, h('span', { class: 'muted small' }, `  ${plural(x.qty, 'pieza', 'piezas')}`)), h('span', { class: 'small muted' }, `vendido ${money(x.income)}`), h('b', null, `costo ${money(x.cost)}`)))) : null,
+      c.month.unknown ? h('p', { class: 'warn' }, `${plural(c.month.unknown, 'pieza', 'piezas')} se vendieron sin costo en letras (${c.unknownProducts.slice(0, 4).join(', ')}${c.unknownProducts.length > 4 ? '…' : ''}). Su costo se tomó del producto o del porcentaje; si no hay, no se restó.`) : null,
+      monthPurchases.length ? h('details', null, h('summary', { class: 'small' }, `Capital subido en ${fmtMonth(month)} (${monthPurchases.length})`), monthPurchases.map(([id, p]) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, `${p.day}${p.note ? ` · ${p.note}` : ''}`), h('b', null, money(p.amount)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar capital subido', style: { color: 'var(--error)' }, onclick: () => removePurchase(id, p) }, icon('delete'))))) : null,
+      h('div', { class: 'row' }, bigButton('Subir capital', () => purchaseDialog(c.category), { small: true }), bigButton('Cambiar capital', () => poolDialog(c.category), { small: true, outline: true })),
     );
   }
 
@@ -118,17 +117,17 @@ export function CapitalScreen(app) {
       h(
         'div',
         { class: 'card step' },
-        h('div', { class: 'step-title' }, 'Capital de la tienda'),
-        h('div', { class: 'ov-total' }, h('span', null, 'Capital total'), h('b', { class: 'price-big' }, money(r.totals.capital))),
-        h('p', { class: 'small muted' }, 'Bolsas por capital + existencias × costo de lo demás.'),
+        h('div', { class: 'step-title' }, 'Capital (Case y Protectores)'),
+        h('div', { class: 'ov-total' }, h('span', null, 'Capital que queda'), h('b', { class: 'price-big' }, money(r.totals.capital))),
+        h('p', { class: 'small muted' }, 'Solo las categorías por capital. El resto se controla por productos en Inventario.'),
         h('div', { class: 'section-title' }, `Resumen de ${fmtMonth(month)}`),
-        h('div', { class: 'ov-total' }, h('span', null, 'Ventas (dinero que entró)'), h('b', null, money(r.totals.month.income))),
-        h('div', { class: 'ov-total' }, h('span', null, 'Costo de lo vendido'), h('b', null, money(r.totals.month.cogs))),
+        h('div', { class: 'ov-total' }, h('span', null, 'Dinero que entró'), h('b', null, money(r.totals.month.income))),
+        h('div', { class: 'ov-total' }, h('span', null, 'Capital vendido (costo)'), h('b', null, money(r.totals.month.cogs))),
         h('div', { class: 'ov-total' }, h('span', null, 'Ganancia'), h('b', null, money(r.totals.month.profit))),
-        h('div', { class: 'ov-total' }, h('span', null, 'Compras de mercadería'), h('b', null, money(r.totals.month.purchases))),
-        r.totals.month.unknown ? h('p', { class: 'warn' }, `${plural(r.totals.month.unknown, 'venta', 'ventas')} sin costo: la ganancia puede salir de más. Revisa cada categoría.`) : null,
+        h('div', { class: 'ov-total' }, h('span', null, 'Capital subido'), h('b', null, money(r.totals.month.purchases))),
+        r.totals.month.unknown ? h('p', { class: 'warn' }, `${plural(r.totals.month.unknown, 'pieza', 'piezas')} vendidas sin costo en letras: la ganancia puede salir de más.`) : null,
       ),
-      r.categories.length ? r.categories.map(card) : emptyState('Todavía no hay datos', 'Agrega una categoría por capital o ponles costo a tus productos.'),
+      r.categories.length ? r.categories.map(card) : emptyState('Todavía no hay capital', 'Agrega Case o Protectores con el capital que tienes hoy.'),
       bigButton('Agregar una categoría por capital', () => poolDialog(''), { icon: 'add' }),
     );
   }
@@ -138,7 +137,7 @@ export function CapitalScreen(app) {
     el: h(
       'div',
       { class: 'screen' },
-      appBar({ title: 'Capital', subtitle: 'Lo que tienes invertido', onBack: () => app.router.back('/') }),
+      appBar({ title: 'Capital', subtitle: 'Case y Protectores', onBack: () => app.router.back('/') }),
       h('main', { class: 'content' }, h('div', { class: 'row' }, bigButton('‹ Mes anterior', () => ((month = shiftMonth(month, -1)), render()), { outline: true, small: true }), bigButton('Mes siguiente ›', () => ((month = shiftMonth(month, 1) > monthOf(dayString()) ? month : shiftMonth(month, 1)), render()), { outline: true, small: true })), title, host),
     ),
     update: render,

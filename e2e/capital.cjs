@@ -54,65 +54,65 @@ const log = (m) => console.log(`  ✓ ${m}`);
   log('el costo se muestra y se escribe con la clave SUMEXICANO (30 = ES, 45 = XI, NS = 80); el número queda solo para el administrador');
   await page.goBack();
 
-  // Capital
+  // Capital (solo Case/Protectores, "por capital")
+  await page.evaluate(async () => { await window.__app.shop.saveProduct({ name: 'Case', price: 70, category: 'Protectores' }); });
   await btn('Capital').click();
-  await text('Capital de la tienda').waitFor();
-  await page.locator('.card', { hasText: 'Cargadores' }).getByText('Q600.00').first().waitFor();
+  await text('Todavía no hay capital').waitFor();
   await btn('Agregar una categoría por capital').click();
   await page.getByLabel('Categoría').selectOption('Protectores');
   await page.getByLabel('Capital que tienes hoy').fill('20000');
-  await page.getByLabel('Porcentaje de costo').fill('35');
   await btn('Guardar').click();
   await page.locator('.card', { hasText: 'Protectores' }).getByText('Q20,000.00').first().waitFor();
-  await text('Por capital').first().waitFor();
-  await text('Q20,600.00').first().waitFor(); // capital total = 20000 + 600
-  log('el capital total suma las bolsas por capital y las existencias × costo (20,000 + 600)');
+  assert.equal(await text('Cargadores').count(), 0); // lo de por productos no entra aquí
+  log('la bolsa de Protectores se crea con el capital que tienes hoy (20,000) y solo aparecen las categorías por capital');
 
-  // Compra de 700 en protectores
-  await page.locator('.card', { hasText: 'Protectores' }).getByRole('button', { name: 'Anotar compra' }).click();
-  await page.getByLabel('Monto de la compra').fill('700');
-  await btn('Anotar compra', { exact: true }).last().click();
-  await page.locator('.card', { hasText: 'Protectores' }).getByText('Q20,700.00').first().waitFor();
-  log('una compra de Q700 sube el capital de la bolsa a 20,700');
+  // Subir capital: compra de 3,000
+  await btn('Subir capital').click();
+  await page.getByLabel('Monto de la compra').fill('3000');
+  await btn('Subir capital', { exact: true }).last().click();
+  await page.locator('.card', { hasText: 'Protectores' }).getByText('Q23,000.00').first().waitFor();
+  log('"Subir capital" suma una compra de Q3,000 (23,000)');
 
-  // Se vende: 100 protectores a Q20 (costo 7 → 700) y 1 cargador a Q50
-  await page.evaluate(async () => {
-    const s = window.__app.shop;
-    const day = new Date();
-    const d = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    const prot = Object.values(s.products).find((p) => p.name === 'Protector 9D');
-    const carg = Object.values(s.products).find((p) => p.name === 'Cargador');
-    await s.recordSale({ product: prot, qty: 100, price: 20, caja: '1', day: d, by: 'admin' });
-    await s.recordSale({ product: carg, qty: 1, price: 50, caja: '1', day: d, by: 'admin' });
-  });
-  await page.locator('.card', { hasText: 'Protectores' }).getByText('Q20,000.00').first().waitFor(); // 20,700 − 700
-  await page.locator('.card', { hasText: 'Cargadores' }).getByText('Q570.00').first().waitFor(); // 19 × 30
-  await text('Q2,050.00').first().waitFor(); // ventas del mes: 2000 + 50
-  await shot('1-capital');
-  log('al vender, la bolsa baja por el COSTO de lo vendido (no por el precio) y las ventas suman aparte');
-
-  // Compra de un producto por piezas: 10 piezas por Q320 → costo promedio
-  await page.goBack();
-  await btn('Inventario', { exact: true }).click();
-  await text('Cargador', { exact: true }).click();
-  await btn('Anotar compra de este producto').click();
-  await page.getByLabel('Piezas que llegaron').fill('10');
-  await page.getByLabel('Total pagado').fill('320');
-  await text(/Costo por pieza: Q30\.69/).waitFor();
-  await btn('Anotar compra', { exact: true }).last().click();
-  await text('Compra anotada. Costo por pieza: Q30.69').waitFor();
-  const stock = await page.evaluate(() => { const s = window.__app.shop; const c = Object.values(s.products).find((p) => p.name === 'Cargador'); return [Object.values(s.moves).filter((m) => m.productId === c.id).reduce((t, m) => t + (m.kind === 'sale' ? -m.qty : m.qty), 0), s.costOf(c.id), c.costCode]; });
-  assert.deepEqual(stock, [29, 30.69, 'ES.CO']);
-  log('una compra por piezas suma existencias, actualiza el costo con el promedio (30.69 = ES.CO) y anota la compra');
-
-  // Productos por capital no cuentan piezas
+  // Vender un Case: se pide el costo en letras de la pieza
   await page.goto(url + '#/sales');
-  await page.getByLabel('Buscar producto').fill('protec');
-  await page.locator('.results').getByText('Protector 9D', { exact: true }).waitFor();
-  assert.equal(await page.locator('.results').getByText(/quedan/).count(), 1 - 1); // sin "quedan" en los de la bolsa
-  log('los productos de una categoría por capital no muestran piezas');
+  const pick = async (q, n) => { await page.getByLabel('Buscar producto').fill(q); await page.locator('.results').getByText(n, { exact: true }).click(); };
+  const sell = async (qty, price, code) => {
+    await pick('case', 'Case');
+    await page.getByLabel('Cantidad').fill(String(qty));
+    await page.getByLabel('Precio de cada uno').fill(String(price));
+    if (code !== null) await page.getByLabel('Costo en letras').fill(code);
+    await btn('Anotar venta').click();
+  };
+  await sell(5, 70, '');
+  await text('Escribe el costo en letras que trae la pieza').waitFor();
+  await page.getByLabel('Costo en letras').fill('ZZ');
+  await btn('Anotar venta').click();
+  await text('Ese costo en letras no es válido').waitFor();
+  await page.getByLabel('Costo en letras').fill('ui'); // se convierte a mayúsculas
+  await btn('Anotar venta').click();
+  await text('Costo: UI').waitFor();
+  await btn('Sí, anotar').click();
+  await text('5 × Case', { exact: true }).waitFor();
+  await text(/costo UI/).first().waitFor();
+  await sell(3, 40, 'MI');
+  await btn('Sí, anotar').click();
+  await text('3 × Case', { exact: true }).waitFor();
+  const coded = await page.evaluate(() => Object.values(window.__app.backend.cloud.moves).filter((m) => m.kind === 'sale').map((m) => [m.qty, m.price, m.costCode]).sort());
+  assert.deepEqual(coded, [[3, 40, 'MI'], [5, 70, 'UI']]);
+  log('al vender un Case se escribe el costo en letras (UI) y el precio al que se vendió; queda guardado con la venta');
 
-  // El trabajador no ve Capital pero sí el código de costo
+  // El capital baja por el costo (5 × Q15 + 3 × Q25 = Q150), no por lo cobrado
+  await page.goto(url + '#/capital');
+  await page.locator('.card', { hasText: 'Protectores' }).getByText('Q22,850.00').first().waitFor();
+  await text('Q470.00').first().waitFor(); // dinero que entró: 350 + 120
+  await text('Q320.00').first().waitFor(); // ganancia: 470 − 150
+  await text('UI').first().waitFor();
+  await page.locator('.list-item', { hasText: 'UI' }).getByText('costo Q75.00').waitFor();
+  await page.locator('.list-item', { hasText: 'MI' }).getByText('costo Q75.00').waitFor();
+  await shot('1-capital');
+  log('el capital queda en 22,850 (23,000 − 150 de costo); se ve lo vendido por costo en letras, el dinero que entró y la ganancia');
+
+  // El trabajador vende un Case con su costo en letras y no ve Capital
   await page.evaluate(() => { const c = localStorage.getItem('mem_cloud_v1'); localStorage.clear(); localStorage.setItem('mem_cloud_v1', c); });
   await page.goto(url);
   await page.reload();
@@ -120,13 +120,21 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await btn('Entrar').click();
   await text('¿Qué modelo buscas?').waitFor();
   assert.equal(await btn('Capital').count(), 0);
+  await btn('Ventas del día').click();
+  await btn('Caja 2 · Carros eléctricos').click();
+  await btn('Sí, Caja 2').click();
+  await pick('case', 'Case');
+  await page.getByLabel('Precio de cada uno').fill('100');
+  await page.getByLabel('Costo en letras').fill('AS');
+  await btn('Anotar venta').click();
+  await btn('Sí, anotar').click();
+  await text('1 × Case', { exact: true }).first().waitFor();
+  const w = await page.evaluate(() => Object.values(window.__app.backend.cloud.moves).filter((m) => m.by === 'worker').map((m) => [m.caja, m.costCode]));
+  assert.deepEqual(w, [['2', 'AS']]);
   await page.goto(url + '#/capital');
   await page.reload();
   await text('¿Qué modelo buscas?').waitFor(); // la pantalla no existe para el trabajador
-  await page.goto(url + '#/prices');
-  await text('Costo ES.CO').waitFor();
-  assert.equal(await text(/Costo Q|gana/).count(), 0);
-  log('el trabajador no tiene Capital, y ve el costo solo en letras');
+  log('el trabajador vende con el costo en letras y no tiene Capital');
 
   assert.deepEqual(errs, [], errs.join('\n'));
   log('sin errores en la consola\n\nTODO BIEN');
