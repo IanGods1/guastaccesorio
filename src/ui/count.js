@@ -8,6 +8,23 @@ import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, extraKe
 import { openScanner, scanButton } from './scanner.js';
 import { durableGet, durableSet } from './durable.js';
 
+/**
+ * Al tocar el campo se vacía (lo que escribas reemplaza el valor) y el valor de antes queda como guía; si lo dejas
+ * vacío, vuelve. Así no hay que borrar ni se junta "1" con "1" (11). Antes se seleccionaba el texto, pero en Android
+ * eso abre una barra flotante de "Traducir / Cortar / Copiar" que tapa los campos de abajo.
+ */
+function replaceOnFocus(input) {
+  let prev = input.value;
+  input.addEventListener('focus', () => {
+    prev = input.value;
+    input.placeholder = prev || input.placeholder;
+    input.value = '';
+  });
+  input.addEventListener('blur', () => {
+    if (input.value.trim() === '') input.value = prev;
+  });
+}
+
 const KEY = 'gc_count_v1';
 const DEFAULT_PRODUCT = 'Case'; // casi todo lo que se cuenta son cases: sale escrito y, si se deja vacío, se usa
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -59,8 +76,10 @@ export function CountScreen(app) {
 
   // --- Campos (sin las palabras "nombre"/"código": el iPhone las confunde con contactos o códigos de verificación)
   let typed = false; // las sugerencias de la tienda solo salen cuando el usuario escribe
-  const name = h('input', { class: 'input', value: DEFAULT_PRODUCT, placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', onfocus: (e) => e.target.select(), oninput: () => ((typed = true), renderSuggest()), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
-  const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '0', 'aria-label': 'Cuántos hay', onfocus: (e) => e.target.select(), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
+  const name = h('input', { class: 'input', value: DEFAULT_PRODUCT, placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', oninput: () => ((typed = true), renderSuggest()), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
+  const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '0', 'aria-label': 'Cuántos hay', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
+  replaceOnFocus(name);
+  replaceOnFocus(qty);
   const cost = h('input', { class: 'input', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Costo', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), add()) });
   const waNumber = h('input', { class: 'input', type: 'tel', inputmode: 'tel', placeholder: 'WhatsApp (opcional)', value: app.storage.getItem('gc_wa_number') ?? '', 'aria-label': 'Número de WhatsApp' });
   const suggestHost = h('div', { class: 'stack' });
@@ -75,7 +94,6 @@ export function CountScreen(app) {
     cost.value = c ? String(c) : '';
     renderSuggest();
     qty.focus();
-    qty.select();
   }
 
   function onEnter(raw) {
@@ -102,7 +120,7 @@ export function CountScreen(app) {
     cost.value = '';
     renderSuggest();
     renderList();
-    name.focus();
+    qty.focus(); // lo siguiente casi siempre es la cantidad (el producto ya vuelve a ser Case)
   }
 
   /** Cámara: cada lectura suma 1 al producto de la tienda con ese código. */
@@ -126,7 +144,8 @@ export function CountScreen(app) {
     const nm = h('input', { class: 'input', value: r.name, 'aria-label': 'Producto', autocapitalize: 'sentences' });
     const orig = r.mixed ? '' : r.cost ? String(r.cost) : '';
     const cs = h('input', { class: 'input', inputmode: 'decimal', value: orig, placeholder: r.mixed ? 'Varios' : '0.00', 'aria-label': 'Costo de todas las piezas' });
-    const q = h('input', { class: 'input qty', inputmode: 'numeric', value: String(r.counted), 'aria-label': 'Cantidad exacta', onfocus: (e) => e.target.select() });
+    const q = h('input', { class: 'input qty', inputmode: 'numeric', value: String(r.counted), 'aria-label': 'Cantidad exacta' });
+    replaceOnFocus(q);
     const nc = h('input', { class: 'input', inputmode: 'decimal', placeholder: 'Costo Q', 'aria-label': 'Costo nuevo' });
     const nq = h('input', { class: 'input qty', inputmode: 'numeric', placeholder: '1', 'aria-label': 'Cantidad del costo nuevo' });
     const error = h('p', { class: 'error-text' });
@@ -177,7 +196,6 @@ export function CountScreen(app) {
         },
       ],
     });
-    setTimeout(() => q.select(), 60);
   }
 
   /** Sugerencias de la tienda mientras escribes (por nombre, precio o código): solo para rellenar. */
