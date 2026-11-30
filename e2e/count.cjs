@@ -94,7 +94,23 @@ async function setup(page, url) {
   assert.ok((await page.locator('.count-list').boundingBox()).y < (await page.locator('.total-card').boundingBox()).y, 'el total va debajo de la lista');
   const times = await page.locator('.count-list .tm').allInnerTexts();
   assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
-  await page.locator('.list-item', { hasText: '5×Q20.00 + 3×Q22.00 = Q166.00' }).click(); // se ve la cuenta exacta de cada cantidad
+  // La lista muestra UNA LÍNEA por cada cantidad agregada (cantidad × costo), no un solo total
+  const lines = page.locator('.count-list .list-item');
+  assert.equal(await lines.count(), 3, 'una línea por cada vez que se agregó (Case 5, Case 3, Funda 2)');
+  await page.locator('.list-item', { hasText: '5 × Q20.00 = Q100.00' }).waitFor();
+  await page.locator('.list-item', { hasText: '3 × Q22.00 = Q66.00' }).waitFor();
+  await page.locator('.list-item', { hasText: '2 × Q15.00 = Q30.00' }).waitFor();
+  // corregir solo una línea: Case 3 a Q22 -> 4 a Q22, y volver a dejarla
+  await page.locator('.list-item', { hasText: '3 × Q22.00 = Q66.00' }).click();
+  await page.getByLabel('Cantidad de esta línea').fill('4');
+  await btn('Guardar').click();
+  await text('Tu lista (2 productos · 11 unidades · Q218.00)').waitFor();
+  await page.locator('.list-item', { hasText: '4 × Q22.00 = Q88.00' }).click();
+  await page.getByLabel('Cantidad de esta línea').fill('3');
+  await btn('Guardar').click();
+  await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor();
+  await page.locator('.list-item', { hasText: '5 × Q20.00 = Q100.00' }).click();
+  await btn('Ver y editar todo este producto').click(); // el detalle de todo el producto
   await page.locator('.add-row', { hasText: '+5 a Q20.00 = Q100.00' }).waitFor(); // cada cantidad con su hora y su costo
   await page.locator('.add-row', { hasText: '+3 a Q22.00 = Q66.00' }).waitFor();
   assert.match(await page.locator('.add-row .tm').first().innerText(), /\d\d:\d\d/);
@@ -125,7 +141,8 @@ async function setup(page, url) {
   log('el escáner con la cámara lee el código de barras y suma 1');
 
   // Corregir un renglón
-  await page.locator('.list-item', { hasText: 'Costo Q15.00 c/u' }).click();
+  await page.locator('.list-item', { hasText: '2 × Q15.00 = Q30.00' }).click();
+  await btn('Ver y editar todo este producto').click();
   await page.getByLabel('Cantidad exacta').fill('4');
   await btn('Guardar').click();
   await text(/Tu lista \(3 productos · 17 unidades/).waitFor();
@@ -193,16 +210,18 @@ async function setup(page, url) {
   await btn('Agregar a la lista').click();
   await text('Funda nueva: +1 a Q18.00 = Q18.00. Total de Funda nueva: 1 = Q18.00').waitFor();
   // Agregar otro costo a ese producto desde el detalle, sin poner cantidad: cuenta como 1 pieza
-  await page.locator('.list-item', { hasText: 'Funda nueva' }).click();
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).first().click();
+  await btn('Ver y editar todo este producto').click();
   const dlgTop = await page.locator('.dialog').boundingBox();
   assert.ok(dlgTop.y < 300, 'la ventana de editar sale arriba, no abajo (y=' + dlgTop.y + ')');
   await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
   await text('Quedaría: 2 piezas = Q38.00 (se suman 1 × Q20.00 = Q20.00)').waitFor(); // ve cómo quedaría antes de agregar
   await btn('Agregar costo nuevo').click();
   await text('Funda nueva: +1 a Q20.00').waitFor();
-  await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();
+  await page.locator('.list-item', { hasText: '1 × Q18.00 = Q18.00' }).waitFor(); await page.locator('.list-item', { hasText: '1 × Q20.00 = Q20.00' }).waitFor(); await page.locator('.total-card', { hasText: 'Q' }).waitFor();
   // Borrar solo una cantidad que no estaba bien (+1 a Q20) desde el detalle: el resto se queda
-  await page.locator('.list-item', { hasText: '1×Q18.00 + 1×Q20.00' }).click();
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).first().click();
+  await btn('Ver y editar todo este producto').click();
   await page.getByRole('button', { name: 'Borrar +1 a Q20.00' }).click();
   await text('Se resta del total de Funda nueva').waitFor();
   await btn('Borrar', { exact: true }).click();
@@ -213,10 +232,11 @@ async function setup(page, url) {
   await page.locator('.list-item', { hasText: 'Funda nueva' }).waitFor();
   assert.ok(!(await page.locator('.list-item', { hasText: 'Funda nueva' }).innerText()).includes('Q20.00'));
   // se vuelve a agregar para seguir con el resto de la prueba
-  await page.locator('.list-item', { hasText: 'Funda nueva' }).click();
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).first().click();
+  await btn('Ver y editar todo este producto').click();
   await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
   await btn('Agregar costo nuevo').click();
-  await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();
+  await page.locator('.list-item', { hasText: '1 × Q18.00 = Q18.00' }).waitFor(); await page.locator('.list-item', { hasText: '1 × Q20.00 = Q20.00' }).waitFor(); await page.locator('.total-card', { hasText: 'Q' }).waitFor();
   log('el trabajador puede borrar una cantidad que no estaba bien (el resto se queda) y quitar un producto de su lista');
   log('en el detalle de un producto se agrega otro costo sin poner cantidad (cuenta como 1) y la ventana sale arriba');
   await qty.fill('0'); // ni cantidad ni costo: no agrega nada

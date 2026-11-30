@@ -114,6 +114,24 @@ export function migrateLegacy(count, products, costOf = () => 0) {
   return changed ? c : count.extras ? count : c;
 }
 
+/** Una línea por cada vez que se agregó algo (cantidad × costo), la más reciente primero. */
+export function countLines(count) {
+  const lines = [];
+  for (const id of count.order.filter((k) => count.items[k] > 0)) {
+    entriesOf(count, id).forEach((e, index) => lines.push({ id, index, name: count.extras?.[id]?.name ?? '(producto)', q: e.q, cost: e.cost ?? 0, sub: round2(e.q * (e.cost ?? 0)), at: e.at, old: !!e.old, seq: lines.length }));
+  }
+  return lines.sort((a, b) => (b.old ? 0 : b.at) - (a.old ? 0 : a.at) || b.seq - a.seq);
+}
+
+/** Corrige una sola línea (nombre, cantidad y/o costo) sin tocar las demás; conserva su hora. */
+export function editLine(count, key, index, { name, q, cost }) {
+  const entry = entriesOf(count, key)[index];
+  if (!entry) return count;
+  const oldName = count.extras?.[key]?.name ?? name;
+  const next = removeEntry(count, key, index);
+  return addItem(next, { name: name ?? oldName, cost: cost ?? entry.cost ?? 0, qty: q ?? entry.q, at: entry.at });
+}
+
 /** Renglones (el último apuntado va primero). */
 export function countRows(count) {
   return count.order

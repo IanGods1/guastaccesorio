@@ -4,7 +4,7 @@
 import { h, clear, icon, appBar, bigButton, emptyState, openDialog, toast, confirmDialog } from './dom.js';
 import { money, parseMoney, searchProducts } from '../core/shop.js';
 import { normalizeCode } from '../core/barcode.js';
-import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, removeEntry, extraKey, migrateLegacy, countRows, countTotals, whatsappText, whatsappUrl, normalizePhone } from '../core/count.js';
+import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, removeEntry, countLines, editLine, extraKey, migrateLegacy, countRows, countTotals, whatsappText, whatsappUrl, normalizePhone } from '../core/count.js';
 import { openScanner, scanButton } from './scanner.js';
 import { durableGet, durableSet } from './durable.js';
 
@@ -236,6 +236,43 @@ export function CountScreen(app) {
     });
   }
 
+  /** Corregir o borrar UNA línea (cantidad × costo) de la lista. */
+  function editLineDialog(ln) {
+    const nm = h('input', { class: 'input', value: ln.name, 'aria-label': 'Producto', autocapitalize: 'sentences' });
+    const q = h('input', { class: 'input qty', inputmode: 'numeric', value: String(ln.q), 'aria-label': 'Cantidad de esta línea' });
+    const cs = h('input', { class: 'input', inputmode: 'decimal', value: ln.cost ? String(ln.cost) : '', placeholder: '0.00', 'aria-label': 'Costo de esta línea' });
+    replaceOnFocus(q);
+    const error = h('p', { class: 'error-text' });
+    let closeDialog = () => {};
+    closeDialog = openDialog({
+      title: `${ln.q} × ${money(ln.cost)} · ${ln.name}`,
+      body: [
+        h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cantidad'), q), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Costo (Q)'), cs)),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm),
+        h('button', { class: 'text-btn', type: 'button', onclick: () => { const r = countRows(count).find((x) => x.id === ln.id); if (r) { closeDialog(); editRow(r); } } }, 'Ver y editar todo este producto'),
+        h('button', { class: 'text-btn danger', type: 'button', 'aria-label': 'Borrar esta línea', onclick: async () => { if (await confirmDialog({ title: 'Borrar esta línea', text: `${ln.q} × ${money(ln.cost)} = ${money(ln.sub)} de ${ln.name}. Se resta del total.`, confirmText: 'Borrar' })) { count = removeEntry(count, ln.id, ln.index); save(); closeDialog(); renderList(); toast('Línea borrada'); } } }, 'Borrar esta línea'),
+        error,
+      ],
+      actions: [
+        { label: 'Cancelar' },
+        {
+          label: 'Guardar',
+          onClick: (close) => {
+            if (!/^\d{1,5}$/.test(q.value.trim()) || Number(q.value.trim()) < 1) return void (error.textContent = 'Escribe la cantidad (1 o más).');
+            const nn = nm.value.replace(/\s+/g, ' ').trim();
+            if (!nn) return void (error.textContent = 'Escribe el producto.');
+            const cc = cs.value.trim() === '' ? 0 : parseMoney(cs.value);
+            if (cc === null) return void (error.textContent = 'El costo no es válido.');
+            count = editLine(count, ln.id, ln.index, { name: nn, q: Number(q.value.trim()), cost: cc });
+            save();
+            close();
+            renderList();
+          },
+        },
+      ],
+    });
+  }
+
   /** Sugerencias de la tienda mientras escribes (por nombre, precio o código): solo para rellenar. */
   function renderSuggest() {
     const q = typed ? name.value.trim() : '';
@@ -254,7 +291,7 @@ export function CountScreen(app) {
       rows.length
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
-            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.mixed ? `${r.costGroups.map((g) => `${g.qty}×${money(g.cost)}`).join(' + ')} = ${money(r.subtotal)}` : r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
+            h('div', { class: 'card count-list' }, countLines(count).map((ln) => h('button', { class: 'list-item', type: 'button', onclick: () => editLineDialog(ln) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, ln.name), h('div', { class: 'li-sub' }, `${ln.q} × ${money(ln.cost)} = ${money(ln.sub)}`, ln.old ? null : h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(ln.at)}`))), h('b', { class: 'price-big' }, String(ln.q)), icon('edit')))),
             totalCard(t),
             bigButton('Terminar y ver el resultado', () => ((state.phase = 'result'), render()), { icon: 'check' }),
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),

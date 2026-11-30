@@ -161,3 +161,16 @@ test('count: borrar una cantidad que no estaba bien', () => {
   const d = addItem(emptyCount(), { name: 'Funda', cost: 5, qty: 1 });
   assert.deepEqual(removeEntry(d, extraKey('Funda'), 7), d);
 });
+
+test('count: una línea por cada cantidad agregada y se corrige solo una', async () => {
+  const { countLines, editLine } = await import('../src/core/count.js');
+  let c = emptyCount();
+  c = addItem(c, { name: 'Case', cost: 29, qty: 9, at: 1000 });
+  c = addItem(c, { name: 'Case', cost: 30, qty: 5, at: 2000 });
+  c = addItem(c, { name: 'Case', cost: 5, qty: 5, at: 3000 });
+  const lines = countLines(c);
+  assert.deepEqual(lines.map((l) => [l.q, l.cost, l.sub]), [[5, 5, 25], [5, 30, 150], [9, 29, 261]]); // la más reciente primero
+  c = editLine(c, 'case', lines[1].index, { q: 4 });
+  assert.deepEqual(countLines(c).map((l) => [l.q, l.cost]), [[5, 5], [4, 30], [9, 29]]);
+  assert.equal(c.items.case ?? c.items[Object.keys(c.items)[0]], 18);
+});
