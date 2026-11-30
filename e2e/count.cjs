@@ -60,76 +60,58 @@ async function setup(page, url) {
   await page.addInitScript(() => { window.__opened = []; window.open = (u) => (window.__opened.push(u), null); });
   await setup(page, url);
 
+  const stocks = () => page.evaluate(() => { const s = window.__app.shop; const st = {}; for (const m of Object.values(s.moves)) st[m.productId] = (st[m.productId] ?? 0) + (m.kind === 'sale' ? -m.qty : m.qty); return Object.values(s.products).map((p) => [p.name, st[p.id]]).sort(); });
+  const before = await stocks();
+
   await btn('Hacer inventario').click();
-  await text('Buscar o escanear el producto').waitFor();
+  await text('Esta lista es solo para hacer el inventario').waitFor();
   assert.ok(await btn('Escanear').count());
   await shot('1-inicio');
-  log('el menú tiene "Hacer inventario" con buscador y botón de escanear');
+  log('"Hacer inventario" es una lista aparte: producto, cuántos hay y costo');
 
-  const search = page.getByLabel('Buscar producto');
-  const pick = async (q, name) => { await search.fill(q); await page.locator('.results').getByText(name, { exact: true }).click(); };
-  await pick('carg', 'Cargador');
-  await page.getByLabel('Cantidad contada').fill('5');
-  await btn('Sumar').click();
-  await text('Cargador: 5 contados').waitFor();
-  await pick('carg', 'Cargador'); // el mismo producto: se suma
-  await page.getByLabel('Cantidad contada').fill('15');
-  await btn('Sumar').click();
-  await text('Cargador: 20 contados').waitFor();
-  await pick('120', 'Ventilador'); // por precio
-  await page.getByLabel('Cantidad contada').fill('3');
-  await btn('Sumar').click();
-  await text('Lo contado (2 productos · 23 unidades)').waitFor();
-  await shot('2-contando');
-  log('busca por nombre y por precio, y lo contado del mismo producto se suma solo (5 + 15 = 20)');
+  const product = page.getByLabel('Producto');
+  const qty = page.getByLabel('Cuántos hay', { exact: true });
+  const cost = page.getByLabel('Costo', { exact: true });
+  const addItem = async (n, q, c) => { await product.fill(n); await qty.fill(String(q)); await cost.fill(String(c)); await btn('Agregar a la lista').click(); };
+  await addItem('Case', 5, 20);
+  await text('Case: 5 en la lista').waitFor();
+  await addItem('case', 3, 22); // el mismo nombre: se suma
+  await text('Case: 8 en la lista').waitFor();
+  await addItem('Funda', 2, 15);
+  await text('Tu lista (2 productos · 10 unidades · Q206.00)').waitFor();
+  await shot('2-lista');
+  log('se escribe el producto, cuántos hay y el costo; sube a la lista y lo del mismo nombre se suma (5 + 3 = 8; total Q206.00)');
 
-  // La cámara: el cargador aparece en el "video" y cada lectura suma 1
+  // Los productos de la tienda solo ayudan a rellenar (por nombre o por precio)
+  await product.fill('carg');
+  await page.locator('.results').getByText('Cargador', { exact: true }).click();
+  assert.equal(await product.inputValue(), 'Cargador');
+  await qty.fill('4');
+  await btn('Agregar a la lista').click();
+  await text('Cargador: 4 en la lista').waitFor();
+  await product.fill('120');
+  await page.locator('.results').getByText('Ventilador', { exact: true }).waitFor();
+  await product.fill('');
+  log('al escribir sugiere productos de la tienda (por nombre o precio) solo para rellenar');
+
+  // La cámara suma 1 al producto de la tienda con ese código
   await btn('Escanear').click();
-  await text(/Cargador · 21/).waitFor({ timeout: 30000 });
+  await text(/Cargador · 5/).waitFor({ timeout: 30000 });
   await shot('3-camara');
   await btn('Listo').click();
-  await text('Lo contado (2 productos · 24 unidades)').waitFor();
+  await text(/Tu lista \(3 productos · 15 unidades/).waitFor();
   log('el escáner con la cámara lee el código de barras y suma 1');
 
-  // Corregir una cantidad
-  await page.locator('.list-item', { hasText: 'En el sistema: 5' }).click();
+  // Corregir un renglón
+  await page.locator('.list-item', { hasText: 'Costo Q15.00 c/u' }).click();
   await page.getByLabel('Cantidad exacta').fill('4');
   await btn('Guardar').click();
-  await text('Lo contado (2 productos · 25 unidades)').waitFor();
-
-  // Producto que no está registrado: se apunta con precio y cantidad y se va al listado
-  await search.fill('audífonos');
-  await text('No hay productos con "audífonos"').waitFor();
-  await btn('Agregar "audífonos" como producto nuevo').click();
-  await page.getByLabel('Nombre del producto nuevo').fill('Audífonos Pro');
-  await page.getByLabel('Precio del producto nuevo').fill('80');
-  await page.getByLabel('Cuántos hay del producto nuevo').fill('3');
-  await btn('Guardar y agregar otro').click();
-  await page.getByLabel('Nombre del producto nuevo').fill('Funda');
-  await page.getByLabel('Precio del producto nuevo').fill('20');
-  await page.getByLabel('Cuántos hay del producto nuevo').fill('2');
-  await btn('Guardar', { exact: true }).click();
-  await btn('Producto nuevo (no está registrado)').click();
-  await page.getByLabel('Nombre del producto nuevo').fill('audifonos pro'); // el mismo, sin acento: se suma
-  await page.getByLabel('Precio del producto nuevo').fill('80');
-  await page.getByLabel('Cuántos hay del producto nuevo').fill('2');
-  await btn('Guardar', { exact: true }).click();
-  await text('Lo contado (4 productos · 32 unidades)').waitFor();
-  await text('Producto nuevo · Q80.00').first().waitFor();
-  // uno ya registrado no se deja como nuevo
-  await btn('Producto nuevo (no está registrado)').click();
-  await page.getByLabel('Nombre del producto nuevo').fill('cargador');
-  await page.getByLabel('Precio del producto nuevo').fill('50');
-  await btn('Guardar', { exact: true }).click();
-  await text('"Cargador" ya está registrado').waitFor();
-  await btn('Cancelar').click();
-  await shot('2b-nuevos');
-  log('un producto no registrado se apunta con precio y cantidad, va al listado, se suma por nombre y no deja duplicar uno registrado');
+  await text(/Tu lista \(3 productos · 17 unidades/).waitFor();
 
   // Resultado y WhatsApp
   await btn('Terminar y ver el resultado').click();
   await text('Resultado del inventario').waitFor();
-  await text('Sin contar (1)').waitFor(); // la gorra
+  assert.equal(await btn(/Ajustar existencias|Registrar los/).count(), 0); // no toca el inventario de la tienda
   await shot('4-resultado');
   await page.getByLabel('Número de WhatsApp').fill('+502 5555 1234');
   await btn('Enviar por WhatsApp').click();
@@ -137,38 +119,24 @@ async function setup(page, url) {
   assert.equal(opened.length, 1);
   assert.match(opened[0], /^https:\/\/wa\.me\/50255551234\?text=/);
   const msg = decodeURIComponent(opened[0].split('?text=')[1]);
-  assert.match(msg, /Contados: 4 productos · 32 unidades/);
-  assert.match(msg, /Productos nuevos \(sin registrar\): 2/);
-  assert.match(msg, /• Audífonos Pro: \*5\* — NUEVO, sin registrar · Q80/);
-  assert.match(msg, /• Funda: \*2\* — NUEVO, sin registrar · Q20/);
-  assert.match(msg, /• Cargador: \*21\* \(sistema 19, \+2\)/);
-  assert.match(msg, /• Ventilador: \*4\* \(sistema 5, -1\)/);
-  assert.match(msg, /Sin contar \(1\): Gorra/);
-  log('el resultado se envía por WhatsApp con lo contado, las diferencias y lo que falta contar');
+  assert.match(msg, /Productos: 3 · Unidades: 17 · Total: \*Q/);
+  assert.match(msg, /• Case: \*8\* × Q22 = Q176/);
+  assert.match(msg, /• Funda: \*4\* × Q15 = Q60/);
+  assert.match(msg, /• Cargador: \*5\*/);
+  log('el resultado se envía por WhatsApp con cada producto, cuántos hay, el costo y el total');
 
-  // El administrador registra los productos nuevos en el inventario
-  await btn(/Registrar los 2 productos nuevos/).click();
-  await btn('Sí, registrar').click();
-  await page.waitForTimeout(300);
-  const reg = await page.evaluate(() => Object.values(window.__app.shop.products).filter((p) => ['Audífonos Pro', 'Funda'].includes(p.name)).map((p) => [p.name, p.price, /^2\d{12}$/.test(p.barcode)]).sort());
-  assert.deepEqual(reg, [['Audífonos Pro', 80, true], ['Funda', 20, true]]);
-  log('el administrador registra los productos nuevos en el inventario (con su precio, existencias y código de barras)');
+  // Nada cambió en el inventario de la tienda
+  assert.deepEqual(await stocks(), before);
+  log('el inventario de la tienda no cambió (no se guardó nada ahí)');
 
-  // Ajustar existencias (administrador)
-  await btn('Ajustar existencias a lo contado').click();
-  await btn('Sí, ajustar').click();
-  await page.waitForTimeout(300);
-  const stocks = await page.evaluate(() => { const s = window.__app.shop; const st = {}; for (const m of Object.values(s.moves)) st[m.productId] = (st[m.productId] ?? 0) + (m.kind === 'sale' ? -m.qty : m.qty); return Object.values(s.products).map((p) => [p.name, st[p.id]]).sort(); });
-  assert.deepEqual(stocks, [['Audífonos Pro', 5], ['Cargador', 21], ['Funda', 2], ['Gorra', 3], ['Ventilador', 4]]);
-  log('el administrador puede ajustar el inventario a lo contado');
-
-  // El conteo se guarda aunque se cierre la app
+  // El conteo se guarda aunque se cierre la app o se reinicie el teléfono
   await page.reload();
-  await text('Lo contado (2 productos · 25 unidades)').waitFor();
+  await text('Tu lista (3 productos · 17 unidades').waitFor();
+  await text('Sigues con tu inventario').waitFor();
   log('el conteo queda guardado en el teléfono');
   await btn('Empezar de cero').click();
   await btn('Borrar', { exact: true }).click();
-  await text('Todavía no has contado nada').waitFor();
+  await text('Tu lista está vacía').waitFor();
 
   assert.deepEqual(errs, [], errs.join('\n'));
   log('sin errores en la consola\n\nTODO BIEN');
