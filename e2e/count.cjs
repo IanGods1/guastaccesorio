@@ -138,6 +138,35 @@ async function setup(page, url) {
   await btn('Borrar', { exact: true }).click();
   await text('Tu lista está vacía').waitFor();
 
+  // También lo usa el trabajador
+  await page.evaluate(() => { const c = localStorage.getItem('mem_cloud_v1'); localStorage.clear(); localStorage.setItem('mem_cloud_v1', c); });
+  await page.goto(url);
+  await page.reload();
+  await page.locator('input[type=password]').fill('trabajo-123');
+  await btn('Entrar').click();
+  await text('¿Qué modelo buscas?').waitFor();
+  await btn('Hacer inventario').click();
+  await text('Esta lista es solo para hacer el inventario').waitFor();
+  assert.ok(await btn('Escanear').count());
+  await product.fill('Gorra azul');
+  await qty.fill('6');
+  await cost.fill('25');
+  await btn('Agregar a la lista').click();
+  await text('Gorra azul: 6 en la lista').waitFor();
+  await product.fill('carg');
+  await page.locator('.results').getByText('Cargador', { exact: true }).click();
+  assert.equal(await cost.inputValue(), ''); // el costo de la tienda no llega al trabajador
+  await qty.fill('2');
+  await cost.fill('30');
+  await btn('Agregar a la lista').click();
+  await btn('Terminar y ver el resultado').click();
+  await text('Resultado del inventario').waitFor();
+  await btn('Enviar por WhatsApp').click();
+  const opened2 = await page.evaluate(() => window.__opened);
+  assert.match(decodeURIComponent(opened2.at(-1).split('?text=')[1]), /Gorra azul: \*6\* × Q25 = Q150/);
+  assert.deepEqual(await stocks(), before); // y tampoco toca el inventario de la tienda
+  log('el trabajador también puede hacer inventario (lista, resultado y WhatsApp) sin tocar la tienda');
+
   assert.deepEqual(errs, [], errs.join('\n'));
   log('sin errores en la consola\n\nTODO BIEN');
   await browser.close();
