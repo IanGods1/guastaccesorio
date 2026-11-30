@@ -73,10 +73,11 @@ export function CountScreen(app) {
 
   function add() {
     const n = name.value.replace(/\s+/g, ' ').trim() || DEFAULT_PRODUCT; // vacío = Case
-    const q = /^\d{1,5}$/.test(qty.value.trim()) ? Number(qty.value.trim()) : 0;
+    let q = /^\d{1,5}$/.test(qty.value.trim()) ? Number(qty.value.trim()) : 0;
     const c = cost.value.trim() === '' ? 0 : parseMoney(cost.value);
     if (!n) return toast('Escribe el producto');
-    if (q < 1) return toast('Escribe cuántos hay (1 o más)');
+    if (q < 1 && c > 0) q = 1; // solo el costo (se te olvidó uno): cuenta como 1 pieza, sin escribir la cantidad
+    if (q < 1) return toast('Escribe cuántos hay, o solo el costo');
     if (c === null) return toast('El costo no es válido. Escribe un número, por ejemplo 20 o 19.50');
     count = addItem(count, { name: n, cost: c, qty: q });
     save();
@@ -213,7 +214,7 @@ export function CountScreen(app) {
         ),
       ),
       listHost,
-      h('p', { class: 'muted small center' }, 'Esta lista es solo para hacer el inventario: no cambia las existencias de la tienda. ✓ Se guarda sola en este teléfono: si se apaga o se reinicia, tu inventario sigue aquí.'),
+      h('p', { class: 'muted small center' }, 'Si se te olvidó un producto, escribe solo su costo y toca Agregar: cuenta como 1. Esta lista es solo para hacer el inventario: no cambia las existencias de la tienda. ✓ Se guarda sola en este teléfono: si se apaga o se reinicia, tu inventario sigue aquí.'),
     );
     renderSuggest();
     renderList();

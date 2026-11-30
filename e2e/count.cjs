@@ -161,6 +161,16 @@ async function setup(page, url) {
   await cost.fill('25');
   await btn('Agregar a la lista').click();
   await text('Gorra azul: 6 en la lista').waitFor();
+  await product.fill('Funda nueva'); // solo el costo, sin cantidad: cuenta como 1
+  await qty.fill('0');
+  await cost.fill('18');
+  await btn('Agregar a la lista').click();
+  await text('Funda nueva: 1 en la lista').waitFor();
+  await qty.fill('0'); // ni cantidad ni costo: no agrega nada
+  await cost.fill('');
+  await btn('Agregar a la lista').click();
+  await text('Escribe cuántos hay, o solo el costo').waitFor();
+  log('con solo el costo (sin cantidad) se agrega 1 pieza; sin cantidad ni costo no se agrega nada');
   await product.fill('carg');
   await page.locator('.results').getByText('Cargador', { exact: true }).click();
   assert.equal(await cost.inputValue(), ''); // el costo de la tienda no llega al trabajador
@@ -171,7 +181,9 @@ async function setup(page, url) {
   await text('Resultado del inventario').waitFor();
   await btn('Enviar por WhatsApp').click();
   const opened2 = await page.evaluate(() => window.__opened);
-  assert.match(decodeURIComponent(opened2.at(-1).split('?text=')[1]), /Gorra azul: \*6\* × Q25 = Q150/);
+  const msg2 = decodeURIComponent(opened2.at(-1).split('?text=')[1]);
+  assert.match(msg2, /Gorra azul: \*6\* × Q25 = Q150/);
+  assert.match(msg2, /Funda nueva: \*1\* × Q18 = Q18/);
   assert.deepEqual(await stocks(), before); // y tampoco toca el inventario de la tienda
   log('el trabajador también puede hacer inventario (lista, resultado y WhatsApp) sin tocar la tienda');
 
