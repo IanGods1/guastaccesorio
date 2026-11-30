@@ -58,11 +58,17 @@ export function CountScreen(app) {
   /** Sube a la nube SOLO el último total (no las líneas), un momento después de cada cambio. Si el conteo queda vacío no se sube,
    *  para que el administrador conserve el último total aunque el trabajador borre. */
   let totalTimer = null;
+  const cloudNote = h('p', { class: 'small muted', role: 'status' });
+  const hm = () => new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
   const uploadTotal = () => {
     clearTimeout(totalTimer);
     totalTimer = setTimeout(() => {
       const t = countTotals(countRows(count));
-      if (t.units > 0) shop.saveCountTotal({ who: app.auth.workerInfo?.name ?? (isAdmin ? 'Administrador' : 'Trabajador'), products: t.products, units: t.units, value: t.value });
+      if (!(t.units > 0)) return;
+      cloudNote.textContent = '☁ Subiendo el total a la nube…';
+      shop.saveCountTotal({ who: app.auth.workerInfo?.name ?? (isAdmin ? 'Administrador' : 'Trabajador'), products: t.products, units: t.units, value: t.value }).then((bad) => {
+        cloudNote.textContent = bad ? `☁ No se pudo subir el total a la nube (${bad === 'permission-denied' ? 'sin permiso: falta publicar las reglas de Firebase' : bad === 'no-connection' ? 'sin internet' : bad}).` : `☁ Total guardado en la nube a las ${hm()}`;
+      });
     }, 700);
   };
   window.addEventListener('pagehide', save);
@@ -317,6 +323,7 @@ export function CountScreen(app) {
       : [];
     clear(
       listHost,
+      rows.length ? cloudNote : null,
       cloudTotals.length ? cloudTotalsCard(cloudTotals) : null,
       rows.length
         ? [

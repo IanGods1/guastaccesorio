@@ -59,9 +59,9 @@ export class ShopStore {
   /** Sube SOLO el último total del inventario de este teléfono (se sobrescribe; no se sube ninguna línea). */
   saveCountTotal({ who, products, units, value }) {
     const id = this.backend.uid;
-    if (!id) return Promise.resolve();
-    // Sin avisos de error: si no hay internet queda en cola, y es solo un respaldo del total.
-    return Promise.resolve(this.backend.commit([{ col: 'inventory_totals', id, doc: { who: String(who || 'Trabajador').slice(0, 40), products, units, value, at: Date.now() } }])).catch(() => {});
+    if (!id) return Promise.resolve('sin-sesion');
+    // Sin avisos emergentes: devuelve null si se guardó, o el motivo del error (la pantalla lo muestra en una línea pequeña).
+    return Promise.resolve(this.backend.commit([{ col: 'inventory_totals', id, doc: { who: String(who || 'Trabajador').slice(0, 40), products, units, value, at: Date.now() } }])).then(() => null, (e) => e?.kind ?? e?.code ?? String(e?.message ?? e)); // eslint-disable-line
   }
 
   removeCountTotal(id) {
