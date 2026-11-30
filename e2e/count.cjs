@@ -95,7 +95,9 @@ async function setup(page, url) {
   const times = await page.locator('.count-list .tm').allInnerTexts();
   assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
   await page.locator('.list-item', { hasText: '5×Q20.00 + 3×Q22.00 = Q166.00' }).click(); // se ve la cuenta exacta de cada cantidad
-  await text(/Se fue agregando: \d\d:\d\d \+5 a Q20\.00 · \d\d:\d\d \+3 a Q22\.00/).waitFor(); // cada cantidad con su hora y su costo
+  await page.locator('.add-row', { hasText: '+5 a Q20.00 = Q100.00' }).waitFor(); // cada cantidad con su hora y su costo
+  await page.locator('.add-row', { hasText: '+3 a Q22.00 = Q66.00' }).waitFor();
+  assert.match(await page.locator('.add-row .tm').first().innerText(), /\d\d:\d\d/);
   await shot('2c-editar');
   await btn('Cancelar').click();
   log('cada producto muestra la hora y el minuto en que se agregó, y el detalle muestra cada cantidad con su hora');
@@ -199,6 +201,23 @@ async function setup(page, url) {
   await btn('Agregar costo nuevo').click();
   await text('Funda nueva: +1 a Q20.00').waitFor();
   await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();
+  // Borrar solo una cantidad que no estaba bien (+1 a Q20) desde el detalle: el resto se queda
+  await page.locator('.list-item', { hasText: '1×Q18.00 + 1×Q20.00' }).click();
+  await page.getByRole('button', { name: 'Borrar +1 a Q20.00' }).click();
+  await text('Se resta del total de Funda nueva').waitFor();
+  await btn('Borrar', { exact: true }).click();
+  await text('Cantidad borrada').waitFor();
+  await page.locator('.add-row', { hasText: '+1 a Q18.00' }).waitFor(); // se vuelve a abrir con lo que quedó
+  assert.equal(await page.locator('.add-row').count(), 1);
+  await btn('Cancelar').click();
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).waitFor();
+  assert.ok(!(await page.locator('.list-item', { hasText: 'Funda nueva' }).innerText()).includes('Q20.00'));
+  // se vuelve a agregar para seguir con el resto de la prueba
+  await page.locator('.list-item', { hasText: 'Funda nueva' }).click();
+  await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
+  await btn('Agregar costo nuevo').click();
+  await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();
+  log('el trabajador puede borrar una cantidad que no estaba bien (el resto se queda) y quitar un producto de su lista');
   log('en el detalle de un producto se agrega otro costo sin poner cantidad (cuenta como 1) y la ventana sale arriba');
   await qty.fill('0'); // ni cantidad ni costo: no agrega nada
   await cost.fill('');

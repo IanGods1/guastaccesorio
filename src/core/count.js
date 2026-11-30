@@ -81,6 +81,23 @@ export function removeFromCount(count, id) {
 }
 
 /**
+ * Borra UNA cantidad agregada (la n-ésima del historial de un renglón): se resta esa cantidad y su costo del
+ * total. Si el renglón se queda sin piezas, se quita. Para equivocaciones ("agregué 25 y eran 2").
+ */
+export function removeEntry(count, key, index) {
+  const list = entriesOf(count, key);
+  const entry = list[index];
+  if (!entry) return count;
+  const rest = list.filter((_, i) => i !== index);
+  const left = (count.items[key] ?? 0) - entry.q;
+  if (!(left > 0)) return removeFromCount(count, key);
+  const kept = rest.filter((e) => !e.old || e.q > 0);
+  const lastCost = [...kept].reverse().find((e) => typeof e.cost === 'number')?.cost; // el costo actual pasa a ser el de la última cantidad que queda
+  const extras = lastCost === undefined || !count.extras?.[key] ? count.extras : { ...count.extras, [key]: { ...count.extras[key], price: lastCost } };
+  return { ...count, items: { ...count.items, [key]: left }, extras, log: { ...(count.log ?? {}), [key]: kept } };
+}
+
+/**
  * Conteos guardados con la versión anterior (que usaba productos de la tienda) se pasan a renglones
  * con nombre y costo. `products` = {id: {name}}, `costOf(id)` = costo conocido (0 si no hay).
  */
@@ -105,7 +122,7 @@ export function countRows(count) {
       const e = count.extras?.[id];
       const cost = e?.price ?? 0;
       const counted = count.items[id];
-      const adds = count.log?.[id] ?? [];
+      const adds = entriesOf(count, id); // incluye lo contado antes de que se guardara el historial (marcado old)
       // Cada cantidad con su costo; si el historial no cuadra (conteos viejos), cantidad × costo actual.
       const exact = adds.length > 0 && adds.every((a) => typeof a.cost === 'number') && adds.reduce((t, a) => t + a.q, 0) === counted;
       const subtotal = exact ? round2(adds.reduce((t, a) => t + a.q * a.cost, 0)) : round2(counted * cost);
@@ -116,7 +133,7 @@ export function countRows(count) {
       return {
         id, name: e?.name ?? '(producto)', cost: mixed ? round2(subtotal / counted) : cost, counted, subtotal, mixed,
         costGroups: [...groups.entries()].filter(([, n]) => n !== 0).map(([c, n]) => ({ cost: c, qty: n })),
-        legacy: !e, adds, lastAt: adds.length ? adds[adds.length - 1].at : null,
+        legacy: !e, adds, lastAt: adds.filter((x) => !x.old).length ? adds.filter((x) => !x.old).slice(-1)[0].at : null,
       };
     });
 }

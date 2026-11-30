@@ -4,7 +4,7 @@
 import { h, clear, icon, appBar, bigButton, emptyState, openDialog, toast, confirmDialog } from './dom.js';
 import { money, parseMoney, searchProducts } from '../core/shop.js';
 import { normalizeCode } from '../core/barcode.js';
-import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, extraKey, migrateLegacy, countRows, countTotals, whatsappText, whatsappUrl, normalizePhone } from '../core/count.js';
+import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, removeEntry, extraKey, migrateLegacy, countRows, countTotals, whatsappText, whatsappUrl, normalizePhone } from '../core/count.js';
 import { openScanner, scanButton } from './scanner.js';
 import { durableGet, durableSet } from './durable.js';
 
@@ -180,14 +180,36 @@ export function CountScreen(app) {
       toast(`${r.name}: +${k} a ${money(c)}`);
     };
 
-    const history = r.adds?.length ? `Se fue agregando: ${r.adds.map((a) => `${hhmm(a.at)} ${a.q > 0 ? '+' : ''}${a.q}${a.cost ? ` a ${money(a.cost)}` : ''}`).join(' · ')}` : '';
+    /** Borra solo UNA cantidad que se agregó mal (se resta del total); el resto se queda. */
+    const removeAdd = async (i, a) => {
+      const ok = await confirmDialog({ title: 'Borrar esta cantidad', text: `${a.q > 0 ? '+' : ''}${a.q}${a.cost ? ` a ${money(a.cost)} = ${money(a.q * a.cost)}` : ''}. Se resta del total de ${r.name}.`, confirmText: 'Borrar' });
+      if (!ok) return;
+      count = removeEntry(count, r.id, i);
+      save();
+      closeDialog();
+      renderList();
+      toast('Cantidad borrada');
+      const next = countRows(count).find((x) => x.id === r.id);
+      if (next) editRow(next); // se vuelve a abrir con lo que quedó
+    };
+    const history = r.adds?.length
+      ? h(
+          'div',
+          { class: 'adds' },
+          h('div', { class: 'field-label' }, 'Lo que se fue agregando (con el bote borras una cantidad)'),
+          r.adds.map((a, i) =>
+            h('div', { class: 'add-row' }, h('span', { class: 'tm' }, a.old ? 'antes' : hhmm(a.at)), h('span', { class: 'grow' }, `${a.q > 0 ? '+' : ''}${a.q}${a.cost ? ` a ${money(a.cost)} = ${money(a.q * a.cost)}` : ''}`), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Borrar ${a.q > 0 ? '+' : ''}${a.q}${a.cost ? ` a ${money(a.cost)}` : ''}`, style: { color: 'var(--error)' }, onclick: () => removeAdd(i, a) }, icon('delete'))),
+          ),
+        )
+      : null;
     closeDialog = openDialog({
       title: r.name,
       body: [
-        history ? h('p', { class: 'small muted tm' }, history) : null,
+        history,
         h('div', { class: 'newcost' }, h('div', { class: 'field-label' }, 'Agregar otro costo (cuenta como 1 si no pones cantidad)'), h('div', { class: 'count-row' }, h('label', { class: 'field' }, nc), h('label', { class: 'field' }, nq), h('button', { class: 'btn count-add', type: 'button', 'aria-label': 'Agregar costo nuevo', onclick: addNewCost }, icon('add', 22), 'Agregar')), preview),
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), nm),
         h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, r.mixed ? 'Costo de todas (varios)' : 'Costo (Q)'), cs), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cuántos hay (0 = quitar)'), q)),
+        h('button', { class: 'text-btn danger', type: 'button', 'aria-label': 'Quitar este producto', onclick: async () => (await confirmDialog({ title: 'Quitar este producto', text: `Se quita ${r.name} de la lista (${r.counted} piezas, ${money(r.subtotal)}).`, confirmText: 'Quitar' })) && ((count = removeFromCount(count, r.id)), save(), closeDialog(), renderList(), toast('Producto quitado')) }, 'Quitar este producto de la lista'),
         error,
       ],
       actions: [

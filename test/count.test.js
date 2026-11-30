@@ -139,3 +139,25 @@ test('count: el ejemplo del Case (10 a Q10 = Q100; se olvidó uno y se agrega so
   assert.equal(row.mixed, false);
   assert.equal(countTotals(countRows(c)).value, 160);
 });
+
+import { removeEntry } from '../src/core/count.js';
+
+test('count: borrar una cantidad que no estaba bien', () => {
+  const t = (h, m) => new Date(2026, 10, 24, h, m).getTime();
+  let c = addItem(emptyCount(), { name: 'Case', cost: 10, qty: 10, at: t(12, 0) });
+  c = addItem(c, { name: 'Case', cost: 2, qty: 25, at: t(12, 5) }); // se equivocó: eran 2
+  assert.equal(countRows(c)[0].subtotal, 150);
+  c = removeEntry(c, extraKey('Case'), 1); // borra solo "+25 a Q2"
+  const row = countRows(c)[0];
+  assert.equal(row.counted, 10);
+  assert.equal(row.subtotal, 100);
+  assert.equal(row.adds.length, 1);
+  assert.equal(row.mixed, false);
+  // borrar la única cantidad quita el renglón
+  c = removeEntry(c, extraKey('Case'), 0);
+  assert.equal(countRows(c).length, 0);
+  assert.equal(extraKey('Case') in c.items, false);
+  // un índice que no existe no cambia nada
+  const d = addItem(emptyCount(), { name: 'Funda', cost: 5, qty: 1 });
+  assert.deepEqual(removeEntry(d, extraKey('Funda'), 7), d);
+});

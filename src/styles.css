@@ -498,3 +498,7 @@ body::before {
 .total-card { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: color-mix(in srgb, var(--primary) 16%, var(--glass)); }
 .total-t { font-weight: 800; font-size: 18px; }
 .total-v { font-size: 28px; letter-spacing: -0.02em; white-space: nowrap; }
+
+.adds { display: flex; flex-direction: column; gap: 2px; }
+.add-row { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 0 0 0 2px; border-bottom: 1px solid color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.add-row .icon-btn { width: 40px; height: 40px; }
