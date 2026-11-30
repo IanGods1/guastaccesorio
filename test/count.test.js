@@ -104,3 +104,23 @@ test('count: agregar otro costo a un producto y corregir costos', () => {
   assert.equal(countRows(c3)[0].counted, 4);
   assert.equal(countRows(c3)[0].subtotal, 135 - 2 * 35);
 });
+
+test('count: un renglón de un conteo anterior (sin costo por cantidad) conserva su total al agregar otro costo', () => {
+  // 19 piezas a Q30 contadas antes de que cada cantidad guardara su costo: sin historial...
+  const sinHistorial = { items: { 'n:case': 19 }, order: ['n:case'], extras: { 'n:case': { name: 'Case', price: 30 } }, startedAt: 1 };
+  let c = addItem(sinHistorial, { name: 'Case', cost: 2, qty: 25 });
+  let row = countRows(c)[0];
+  assert.equal(row.counted, 44);
+  assert.equal(row.subtotal, 620); // 19 × 30 + 25 × 2 (no 44 × 2)
+  assert.deepEqual(row.costGroups, [{ cost: 30, qty: 19 }, { cost: 2, qty: 25 }]);
+  // ...o con historial pero sin costo en cada entrada
+  const conHoraSinCosto = { items: { 'n:case': 19 }, order: ['n:case'], extras: { 'n:case': { name: 'Case', price: 30 } }, log: { 'n:case': [{ q: 10, at: 5 }, { q: 9, at: 6 }] }, startedAt: 1 };
+  c = addItem(conHoraSinCosto, { name: 'Case', cost: 2, qty: 25 });
+  row = countRows(c)[0];
+  assert.equal(row.subtotal, 620);
+  assert.equal(row.counted, 44);
+  // y si el renglón no cambia de costo, sigue igual de exacto
+  c = addItem(sinHistorial, { name: 'Case', cost: 30, qty: 1 });
+  assert.equal(countRows(c)[0].subtotal, 600);
+  assert.equal(countRows(c)[0].mixed, false);
+});

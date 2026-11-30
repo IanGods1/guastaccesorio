@@ -24,12 +24,23 @@ export const isExtra = (id) => String(id).startsWith('n:');
  * cantidades y **cada cantidad conserva su propio costo** (5 a Q20 + 3 a Q22 = Q166); se conserva el
  * nombre como se escribió primero y el último costo queda como el "actual".
  */
+/**
+ * Lo que ya había contado de un producto, con el costo de cada cantidad. Si viene de un conteo hecho antes
+ * (sin costo por cantidad, o sin historial), las piezas que ya estaban se quedan con el costo que tenía el renglón.
+ */
+function entriesOf(count, key) {
+  const price = count.extras?.[key]?.price ?? 0;
+  const list = (count.log?.[key] ?? []).map((e) => (typeof e.cost === 'number' ? e : { ...e, cost: price }));
+  const missing = (count.items[key] ?? 0) - list.reduce((t, e) => t + e.q, 0);
+  return missing > 0 ? [{ q: missing, at: count.startedAt ?? 0, cost: price, old: true }, ...list] : list;
+}
+
 export function addItem(count, { name, cost = 0, qty, at = Date.now() }) {
   const key = extraKey(name);
   const clean = String(name).replace(/\s+/g, ' ').trim();
   const extras = { ...(count.extras ?? {}), [key]: { name: count.extras?.[key]?.name ?? clean, price: round2(cost) } };
   const items = { ...count.items, [key]: (count.items[key] ?? 0) + qty };
-  return { ...count, extras, items, log: addLog(count, key, { q: qty, at, cost: round2(cost) }), order: [key, ...count.order.filter((x) => x !== key)] };
+  return { ...count, extras, items, log: { ...(count.log ?? {}), [key]: [...entriesOf(count, key), { q: qty, at, cost: round2(cost) }] }, order: [key, ...count.order.filter((x) => x !== key)] };
 }
 
 /**

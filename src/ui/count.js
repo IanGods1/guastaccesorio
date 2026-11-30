@@ -113,7 +113,9 @@ export function CountScreen(app) {
     if (c === null) return toast('El costo no es válido. Escribe un número, por ejemplo 20 o 19.50');
     count = addItem(count, { name: n, cost: c, qty: q });
     save();
-    toast(`${count.extras[extraKey(n)].name}: ${count.items[extraKey(n)]} en la lista`);
+    const row = countRows(count).find((x) => x.id === extraKey(n));
+    // Confirma lo que se agregó y el total exacto del renglón, para ver al instante si el costo o la cantidad no eran los esperados.
+    toast(c > 0 ? `${row.name}: +${q} a ${money(c)} = ${money(q * c)}. Total de ${row.name}: ${row.counted} = ${money(row.subtotal)}` : `${row.name}: ${row.counted} en la lista`, 6000);
     name.value = DEFAULT_PRODUCT;
     typed = false;
     qty.value = '0';
@@ -216,7 +218,7 @@ export function CountScreen(app) {
       rows.length
         ? [
             h('div', { class: 'section-title' }, `Tu lista (${plural(t.products, 'producto', 'productos')} · ${plural(t.units, 'unidad', 'unidades')}${t.value ? ` · ${money(t.value)}` : ''})`),
-            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.mixed ? `Varios costos (prom. ${money(r.cost)}) · ${money(r.subtotal)}` : r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
+            h('div', { class: 'card count-list' }, rows.map((r) => h('button', { class: 'list-item', type: 'button', onclick: () => editRow(r) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, r.name), h('div', { class: 'li-sub' }, r.mixed ? `${r.costGroups.map((g) => `${g.qty}×${money(g.cost)}`).join(' + ')} = ${money(r.subtotal)}` : r.cost ? `Costo ${money(r.cost)} c/u · ${money(r.subtotal)}` : 'Sin costo', r.lastAt ? h('span', { class: 'tm', title: 'Hora en que se agregó' }, ` · ${hhmm(r.lastAt)}`) : null)), h('b', { class: 'price-big' }, String(r.counted)), icon('edit')))),
             bigButton('Terminar y ver el resultado', () => ((state.phase = 'result'), render()), { icon: 'check' }),
             bigButton('Empezar de cero', async () => (await confirmDialog({ title: 'Empezar de cero', text: 'Se borra todo lo contado hasta ahora. ¿Seguro?', confirmText: 'Borrar' })) && ((count = emptyCount()), save(), renderList()), { outline: true, danger: true, small: true }),
           ]

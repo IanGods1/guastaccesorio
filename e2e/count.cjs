@@ -77,19 +77,19 @@ async function setup(page, url) {
   await qty.fill('5');
   await cost.fill('20');
   await btn('Agregar a la lista').click(); // sin tocar el producto: se agrega Case
-  await text('Case: 5 en la lista').waitFor();
+  await text('Case: +5 a Q20.00 = Q100.00. Total de Case: 5 = Q100.00').waitFor(); // confirma lo agregado y el total exacto
   assert.equal(await product.inputValue(), 'Case'); // y vuelve a quedar en Case
   await product.fill(''); // vacío: también se toma como Case
   await qty.fill('3');
   await cost.fill('22');
   await btn('Agregar a la lista').click();
-  await text('Case: 8 en la lista').waitFor(); // el mismo nombre: se suma (5 + 3 = 8)
+  await text('Case: +3 a Q22.00 = Q66.00. Total de Case: 8 = Q166.00').waitFor(); // el mismo nombre: se suma (5 + 3 = 8)
   log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   await addItem('Funda', 2, 15);
   await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor(); // Case: 5 × Q20 + 3 × Q22 = Q166, Funda: Q30
   const times = await page.locator('.count-list .tm').allInnerTexts();
   assert.ok(times.length >= 2 && times.every((t) => /\d\d:\d\d/.test(t)), 'cada producto muestra la hora en que se agregó: ' + times);
-  await page.locator('.list-item', { hasText: 'Varios costos' }).click();
+  await page.locator('.list-item', { hasText: '5×Q20.00 + 3×Q22.00 = Q166.00' }).click(); // se ve la cuenta exacta de cada cantidad
   await text(/Se fue agregando: \d\d:\d\d \+5 a Q20\.00 · \d\d:\d\d \+3 a Q22\.00/).waitFor(); // cada cantidad con su hora y su costo
   await shot('2c-editar');
   await btn('Cancelar').click();
@@ -178,12 +178,12 @@ async function setup(page, url) {
   await qty.fill('6');
   await cost.fill('25');
   await btn('Agregar a la lista').click();
-  await text('Gorra azul: 6 en la lista').waitFor();
+  await text('Gorra azul: +6 a Q25.00 = Q150.00. Total de Gorra azul: 6 = Q150.00').waitFor();
   await product.fill('Funda nueva'); // solo el costo, sin cantidad: cuenta como 1
   await qty.fill('0');
   await cost.fill('18');
   await btn('Agregar a la lista').click();
-  await text('Funda nueva: 1 en la lista').waitFor();
+  await text('Funda nueva: +1 a Q18.00 = Q18.00. Total de Funda nueva: 1 = Q18.00').waitFor();
   // Agregar otro costo a ese producto desde el detalle, sin poner cantidad: cuenta como 1 pieza
   await page.locator('.list-item', { hasText: 'Funda nueva' }).click();
   const dlgTop = await page.locator('.dialog').boundingBox();
@@ -191,7 +191,7 @@ async function setup(page, url) {
   await page.getByLabel('Costo nuevo', { exact: true }).fill('20');
   await btn('Agregar costo nuevo').click();
   await text('Funda nueva: +1 a Q20.00').waitFor();
-  await text('Varios costos').waitFor();
+  await text('1×Q18.00 + 1×Q20.00 = Q38.00').waitFor();
   log('en el detalle de un producto se agrega otro costo sin poner cantidad (cuenta como 1) y la ventana sale arriba');
   await qty.fill('0'); // ni cantidad ni costo: no agrega nada
   await cost.fill('');
