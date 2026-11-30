@@ -8,6 +8,7 @@ import { emptyCount, addItem, editItem, setCount, removeFromCount, extraKey, mig
 import { openScanner, scanButton } from './scanner.js';
 
 const KEY = 'gc_count_v1';
+const DEFAULT_PRODUCT = 'Case'; // casi todo lo que se cuenta son cases: sale escrito y, si se deja vacío, se usa
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function CountScreen(app) {
@@ -43,7 +44,8 @@ export function CountScreen(app) {
   };
 
   // --- Campos (sin las palabras "nombre"/"código": el iPhone las confunde con contactos o códigos de verificación)
-  const name = h('input', { class: 'input', placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', oninput: () => renderSuggest(), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
+  let typed = false; // las sugerencias de la tienda solo salen cuando el usuario escribe
+  const name = h('input', { class: 'input', value: DEFAULT_PRODUCT, placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', onfocus: (e) => e.target.select(), oninput: () => ((typed = true), renderSuggest()), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
   const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '0', 'aria-label': 'Cuántos hay', onfocus: (e) => e.target.select(), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
   const cost = h('input', { class: 'input', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Costo', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), add()) });
   const waNumber = h('input', { class: 'input', type: 'tel', inputmode: 'tel', placeholder: 'WhatsApp (opcional)', value: app.storage.getItem('gc_wa_number') ?? '', 'aria-label': 'Número de WhatsApp' });
@@ -54,6 +56,7 @@ export function CountScreen(app) {
   /** Un producto de la tienda rellena el producto y el costo (solo rellena: no se cambia nada en la tienda). */
   function fill(p) {
     name.value = p.name;
+    typed = false;
     const c = costOf(p);
     cost.value = c ? String(c) : '';
     renderSuggest();
@@ -69,7 +72,7 @@ export function CountScreen(app) {
   }
 
   function add() {
-    const n = name.value.replace(/\s+/g, ' ').trim();
+    const n = name.value.replace(/\s+/g, ' ').trim() || DEFAULT_PRODUCT; // vacío = Case
     const q = /^\d{1,5}$/.test(qty.value.trim()) ? Number(qty.value.trim()) : 0;
     const c = cost.value.trim() === '' ? 0 : parseMoney(cost.value);
     if (!n) return toast('Escribe el producto');
@@ -78,7 +81,8 @@ export function CountScreen(app) {
     count = addItem(count, { name: n, cost: c, qty: q });
     save();
     toast(`${count.extras[extraKey(n)].name}: ${count.items[extraKey(n)]} en la lista`);
-    name.value = '';
+    name.value = DEFAULT_PRODUCT;
+    typed = false;
     qty.value = '0';
     cost.value = '';
     renderSuggest();
@@ -137,7 +141,7 @@ export function CountScreen(app) {
 
   /** Sugerencias de la tienda mientras escribes (por nombre, precio o código): solo para rellenar. */
   function renderSuggest() {
-    const q = name.value.trim();
+    const q = typed ? name.value.trim() : '';
     const found = q ? searchProducts(shop.productList(), q).filter((p) => p.name.trim().toLowerCase() !== q.toLowerCase()).slice(0, 5) : [];
     clear(suggestHost, found.length ? h('div', { class: 'card results' }, found.map((p) => h('button', { class: 'list-item', type: 'button', onclick: () => fill(p) }, h('div', { class: 'grow' }, h('div', { class: 'li-title' }, p.name), h('div', { class: 'li-sub' }, `${p.category || 'Sin categoría'} · precio ${money(p.price)}`)), icon('chevron')))) : null);
   }

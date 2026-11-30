@@ -73,10 +73,18 @@ async function setup(page, url) {
   const qty = page.getByLabel('Cuántos hay', { exact: true });
   const cost = page.getByLabel('Costo', { exact: true });
   const addItem = async (n, q, c) => { await product.fill(n); await qty.fill(String(q)); await cost.fill(String(c)); await btn('Agregar a la lista').click(); };
-  await addItem('Case', 5, 20);
+  assert.equal(await product.inputValue(), 'Case'); // el producto empieza en Case
+  await qty.fill('5');
+  await cost.fill('20');
+  await btn('Agregar a la lista').click(); // sin tocar el producto: se agrega Case
   await text('Case: 5 en la lista').waitFor();
-  await addItem('case', 3, 22); // el mismo nombre: se suma
-  await text('Case: 8 en la lista').waitFor();
+  assert.equal(await product.inputValue(), 'Case'); // y vuelve a quedar en Case
+  await product.fill(''); // vacío: también se toma como Case
+  await qty.fill('3');
+  await cost.fill('22');
+  await btn('Agregar a la lista').click();
+  await text('Case: 8 en la lista').waitFor(); // el mismo nombre: se suma (5 + 3 = 8)
+  log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   await addItem('Funda', 2, 15);
   await text('Tu lista (2 productos · 10 unidades · Q206.00)').waitFor();
   await shot('2-lista');
