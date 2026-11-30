@@ -133,8 +133,8 @@ export class MemoryBackend {
     return false;
   }
 
-  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onError }) {
-    const l = { onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onError };
+  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onError }) {
+    const l = { onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onError };
     this.dataListeners.add(l);
     queueMicrotask(() => this.notifyOne(l));
     return () => this.dataListeners.delete(l);
@@ -142,8 +142,8 @@ export class MemoryBackend {
 
   notifyOne(l) {
     if (!this.canRead()) return l.onError(err('permission-denied'));
-    for (const [cb, col] of [[l.onModels, 'models'], [l.onGroups, 'groups'], [l.onProducts, 'products'], [l.onMoves, 'moves'], [l.onClosings, 'closings'], [l.onCosts, 'costs']]) {
-      if (col === 'costs' && !this.isAdminSignedIn()) continue; // los costos solo los lee el administrador
+    for (const [cb, col] of [[l.onModels, 'models'], [l.onGroups, 'groups'], [l.onProducts, 'products'], [l.onMoves, 'moves'], [l.onClosings, 'closings'], [l.onCosts, 'costs'], [l.onCapitals, 'capital'], [l.onPurchases, 'purchases']]) {
+      if (['costs', 'capital', 'purchases'].includes(col) && !this.isAdminSignedIn()) continue; // solo los lee el administrador
       if (cb) cb(structuredClone(this.cloud[col] ?? {}));
     }
   }

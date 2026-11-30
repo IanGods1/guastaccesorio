@@ -1,0 +1,108 @@
+// Capital por categoría. Hay dos formas de llevarlo (el administrador elige por categoría):
+//  · POR CAPITAL ("bolsa", ej. Protectores, Case): no se cuentan piezas. Se anota el capital que tienes hoy y
+//      capital = capital de hoy + compras − costo de lo que se vendió desde esa fecha
+//    El costo de cada venta sale del costo del producto; si no tiene, de un % del precio de venta que se pone
+//    en la categoría (si tampoco, la venta se cuenta "sin costo" y se avisa).
+//  · POR PRODUCTOS (todas las demás): capital = existencias × costo de cada producto (sale solo).
+// Lógica pura. Solo el administrador usa esto (los costos son solo suyos).
+import { CATEGORIES, NO_CATEGORY } from './shop.js';
+
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Id del documento de capital de una categoría. */
+export const capitalId = (category) => fold(category) || 'sin-categoria';
+export const monthOf = (day) => String(day).slice(0, 7);
+
+export function shiftMonth(month, n) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Costo por pieza después de una compra: promedio entre lo que ya había y lo nuevo. */
+export function averageCost({ stock, cost, units, paid }) {
+  const have = Math.max(0, stock);
+  if (!(units > 0)) return cost;
+  if (have > 0 && cost > 0) return round2((have * cost + paid) / (have + units));
+  return round2(paid / units);
+}
+
+/**
+ * @param {object} a
+ * @param {Record<string,{name:string,category?:string}>} a.products
+ * @param {Record<string,object>} a.moves movimientos (se usan las ventas)
+ * @param {(productId:string)=>number} a.costOf costo de un producto (0 si no hay)
+ * @param {Record<string,number>} a.stocks existencias por producto
+ * @param {Record<string,{category:string,initial:number,since:string,pct?:number}>} a.capitals categorías POR CAPITAL
+ * @param {Record<string,{category:string,amount:number,day:string}>} a.purchases
+ * @param {string} a.month 'AAAA-MM' del resumen del mes
+ */
+export function capitalReport({ products, moves, costOf, stocks = {}, capitals, purchases, month }) {
+  const cats = new Map();
+  const get = (category) => {
+    if (!cats.has(category)) {
+      const cap = capitals[capitalId(category)];
+      cats.set(category, {
+        category, pool: !!cap, initial: cap?.initial ?? 0, since: cap?.since ?? '0000-00-00', pct: cap?.pct ?? 0,
+        purchases: 0, cogs: 0, income: 0, stockValue: 0, products: 0,
+        month: { income: 0, cogs: 0, purchases: 0, unknown: 0, sales: 0 }, unknownProducts: new Set(),
+      });
+    }
+    return cats.get(category);
+  };
+  for (const c of CATEGORIES) get(c);
+  for (const cap of Object.values(capitals)) get(cap.category);
+  for (const p of Object.values(products)) get(p.category || NO_CATEGORY);
+
+  for (const [id, p] of Object.entries(products)) {
+    const c = get(p.category || NO_CATEGORY);
+    c.products++;
+    c.stockValue += Math.max(0, stocks[id] ?? 0) * costOf(id);
+  }
+  for (const m of Object.values(moves)) {
+    if (m.kind !== 'sale') continue;
+    const p = products[m.productId];
+    const c = get(p?.category || NO_CATEGORY);
+    const unit = costOf(m.productId) || (c.pool && c.pct ? (m.price * c.pct) / 100 : 0);
+    const cogs = unit * m.qty;
+    const income = m.price * m.qty;
+    if (m.day >= c.since) (c.cogs += cogs, (c.income += income));
+    if (monthOf(m.day) === month) {
+      c.month.income += income;
+      c.month.cogs += cogs;
+      c.month.sales += m.qty;
+      if (!unit) (c.month.unknown += m.qty, c.unknownProducts.add(m.productName ?? m.productId));
+    }
+  }
+  for (const pu of Object.values(purchases)) {
+    const c = get(pu.category || NO_CATEGORY);
+    if (pu.day >= c.since) c.purchases += pu.amount;
+    if (monthOf(pu.day) === month) c.month.purchases += pu.amount;
+  }
+
+  const list = [...cats.values()].map((c) => ({
+    category: c.category,
+    mode: c.pool ? 'pool' : 'items',
+    initial: round2(c.initial),
+    since: c.since,
+    pct: c.pct,
+    purchases: round2(c.purchases),
+    cogs: round2(c.cogs),
+    income: round2(c.income),
+    stockValue: round2(c.stockValue),
+    products: c.products,
+    capital: round2(c.pool ? c.initial + c.purchases - c.cogs : c.stockValue),
+    month: { income: round2(c.month.income), cogs: round2(c.month.cogs), profit: round2(c.month.income - c.month.cogs), purchases: round2(c.month.purchases), sales: c.month.sales, unknown: c.month.unknown },
+    unknownProducts: [...c.unknownProducts],
+  }));
+  const active = list.filter((c) => c.mode === 'pool' || c.products || c.month.income || c.month.purchases);
+  const sum = (f) => round2(active.reduce((s, c) => s + f(c), 0));
+  return {
+    categories: active.sort((a, b) => b.capital - a.capital || a.category.localeCompare(b.category, 'es')),
+    totals: {
+      capital: sum((c) => c.capital),
+      month: { income: sum((c) => c.month.income), cogs: sum((c) => c.month.cogs), profit: sum((c) => c.month.profit), purchases: sum((c) => c.month.purchases), unknown: active.reduce((s, c) => s + c.month.unknown, 0) },
+    },
+  };
+}

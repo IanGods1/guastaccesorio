@@ -104,6 +104,14 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Capital por categoría y compras de mercadería: SOLO el administrador.
+    match /capital/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /purchases/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Códigos de barras: el id del documento ES el código, así que dos productos nunca pueden
     // tener el mismo (crear un documento que ya existe se rechaza). Solo crear o borrar.
     match /barcodes/{code} {

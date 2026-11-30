@@ -101,7 +101,7 @@ export function SalesScreen(app) {
         ? h(
             'div',
             { class: 'picked' },
-            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, chosen.name), h('div', { class: 'li-sub' }, `${chosen.category || NO_CATEGORY} · ${money(chosen.price)}${chosen.give ? ` · para dar ${money(chosen.give)}` : ''} · quedan ${stocks[chosen.id] ?? 0}`)),
+            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, chosen.name), h('div', { class: 'li-sub' }, `${chosen.category || NO_CATEGORY} · ${money(chosen.price)}${chosen.give ? ` · para dar ${money(chosen.give)}` : ''}${chosen.costCode ? ` · costo ${chosen.costCode}` : ''} ${chosen.pool ? '' : `· quedan ${stocks[chosen.id] ?? 0}`}`)),
             h('button', { class: 'link-btn', type: 'button', onclick: () => ((state.productId = ''), (price.value = ''), renderPicker(), search.focus()) }, 'Cambiar'),
           )
         : null,
@@ -114,8 +114,8 @@ export function SalesScreen(app) {
                 h(
                   'button',
                   { class: 'list-item', type: 'button', onclick: () => choose(p) },
-                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, p.name), h('div', { class: 'li-sub' }, `${p.category || NO_CATEGORY} · quedan ${stocks[p.id] ?? 0}`)),
-                  h('div', { class: 'price-col' }, h('b', null, money(p.price)), p.give ? h('div', { class: 'li-sub' }, `dar ${money(p.give)}`) : null),
+                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, p.name), h('div', { class: 'li-sub' }, `${p.category || NO_CATEGORY}${p.pool ? '' : ` · quedan ${stocks[p.id] ?? 0}`}`)),
+                  h('div', { class: 'price-col' }, h('b', null, money(p.price)), p.give ? h('div', { class: 'li-sub' }, `dar ${money(p.give)}`) : null, p.costCode ? h('div', { class: 'li-sub' }, `costo ${p.costCode}`) : null),
                 ),
               ),
             )
@@ -138,7 +138,7 @@ export function SalesScreen(app) {
         h('p', { class: 'bold' }, `${q} × ${product.name} a ${money(pr)} = ${money(q * pr)}`),
         h('p', null, `Caja ${state.caja}. Después de anotarla no se puede cambiar ni borrar.`),
         product.give && pr < product.give ? h('p', { class: 'warn' }, `Ojo: el precio está por debajo de lo más bajo que se puede dar (${money(product.give)}).`) : null,
-        q > left ? h('p', { class: 'warn' }, `Ojo: en el inventario ${left <= 0 ? 'no hay' : `solo hay ${left}`}. Revisa la cantidad.`) : null,
+        !product.pool && q > left ? h('p', { class: 'warn' }, `Ojo: en el inventario ${left <= 0 ? 'no hay' : `solo hay ${left}`}. Revisa la cantidad.`) : null,
       ],
       confirmText: 'Sí, anotar',
     });

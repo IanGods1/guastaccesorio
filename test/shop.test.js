@@ -206,3 +206,62 @@ test('shop: el costo es solo del administrador; el precio para dar lo ven todos'
   assert.equal(a.costOf(p.id), 0);
   assert.equal(p.id in (cloud.costs ?? {}), false);
 });
+
+import { capitalReport } from '../src/core/capital.js';
+
+test('shop: capital por categoría y compras de mercadería (solo administrador)', async () => {
+  const cloud = newCloud();
+  const admin = new MemoryBackend(cloud);
+  await admin.createOrSignInAdmin('adm');
+  await admin.writeInitialConfig('tok', 'salt', 1);
+  const worker = new MemoryBackend(cloud);
+  await worker.startWorkerSession('tok');
+  const a = new ShopStore(admin);
+  const w = new ShopStore(worker);
+  let workerSawCapital = false;
+  admin.listen({ onProducts: (d) => a.setProducts(d), onMoves: (d) => a.setMoves(d), onClosings: (d) => a.setClosings(d), onCosts: (d) => a.setCosts(d), onCapitals: (d) => a.setCapitals(d), onPurchases: (d) => a.setPurchases(d), onError: () => {} });
+  worker.listen({ onProducts: (d) => w.setProducts(d), onMoves: (d) => w.setMoves(d), onClosings: (d) => w.setClosings(d), onCapitals: () => (workerSawCapital = true), onPurchases: () => (workerSawCapital = true), onError: () => {} });
+  await new Promise((r) => setTimeout(r, 5));
+
+  await a.saveProduct({ name: 'Protector 9D', price: 20, category: 'Protectores', cost: 7 });
+  await a.saveProduct({ name: 'Cargador', price: 50, category: 'Cargadores', cost: 30, initialStock: 20 });
+  const prot = a.productList().find((p) => p.name === 'Protector 9D');
+  const carg = a.productList().find((p) => p.name === 'Cargador');
+  assert.equal(prot.costCode, 'A'); // el código de costo (7 = A) viaja en el producto
+  assert.equal(w.productList().find((p) => p.name === 'Cargador').costCode, 'ES'); // 30: 3=E, 0=S, y el trabajador lo ve
+
+  // Bolsa de capital para Protectores: marca sus productos (sin piezas) y se anota una compra
+  await a.saveCapital({ category: 'Protectores', initial: 20000, pct: 35 });
+  assert.equal(a.products[prot.id].pool, true);
+  assert.equal(w.products[prot.id].pool, true); // el trabajador sabe que no se cuentan piezas
+  assert.equal(a.products[carg.id].pool, false);
+  await a.addPurchase({ category: 'Protectores', amount: 700, note: 'Compra de protectores' });
+  assert.equal(Object.keys(a.purchases).length, 1);
+
+  // Compra de un producto por piezas: llegan 10 y se pagan 320 → existencias 30, costo promedio 30.67
+  const cost = await a.registerProductPurchase(a.products[carg.id], 10, 320);
+  assert.equal(cost, 30.67);
+  assert.equal(stockOf(carg.id, a.moves), 30);
+  assert.equal(a.costOf(carg.id), 30.67);
+  assert.equal(a.products[carg.id].costCode, 'ES.CA'); // 30.67
+  assert.equal(Object.values(a.purchases).length, 2);
+
+  // Vende el trabajador y el informe sale bien
+  await w.recordSale({ product: w.products[prot.id], qty: 100, price: 20, caja: '1', day: dayString(), by: 'worker' });
+  const stocks = stockMap(a.moves);
+  const rep = capitalReport({ products: a.products, moves: a.moves, costOf: (id) => a.costOf(id), stocks, capitals: a.capitals, purchases: a.purchases, month: dayString().slice(0, 7) });
+  const p = rep.categories.find((c) => c.category === 'Protectores');
+  assert.equal(p.capital, 20000 + 700 - 700); // vendió 100 × costo 7 = 700 (el producto sí tiene costo)
+  assert.equal(p.month.income, 2000);
+  assert.equal(rep.categories.find((c) => c.category === 'Cargadores').capital, 920.1); // 30 × 30.67
+
+  // El trabajador nunca recibe capital ni compras, ni puede escribirlos
+  assert.equal(workerSawCapital, false);
+  await assert.rejects(() => worker.commit([{ col: 'capital', id: 'x', doc: { category: 'x', initial: 1 } }]));
+  await assert.rejects(() => worker.commit([{ col: 'purchases', id: 'x', doc: { amount: 1 } }]));
+
+  // Quitar la bolsa devuelve la categoría a "por productos"
+  await a.removeCapital('Protectores');
+  assert.equal(a.products[prot.id].pool, false);
+  assert.equal('protectores' in cloud.capital, false);
+});

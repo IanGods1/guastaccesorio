@@ -23,6 +23,7 @@ import { LabelsScreen } from './ui/labels.js';
 import { PricesScreen } from './ui/prices.js';
 import { HistoryScreen } from './ui/history.js';
 import { CountScreen } from './ui/count.js';
+import { CapitalScreen } from './ui/capital.js';
 import { ShopStore } from './core/shop-store.js';
 import { themeCss, barColor, DEFAULT_COLOR } from './core/theme.js';
 
@@ -104,6 +105,7 @@ function routeScreen({ path, query }) {
   if (path === '/history') return HistoryScreen(app, query);
   if (path === '/count') return CountScreen(app);
   if (admin && path === '/labels') return LabelsScreen(app);
+  if (admin && path === '/capital') return CapitalScreen(app);
   if (path === '/releases') return ReleasesScreen(app);
   // Pantallas de administración: no existen para el trabajador.
   if (!admin) return null;
@@ -152,7 +154,7 @@ function startSync() {
     onProducts: (docs) => shop.setProducts(docs),
     onMoves: (docs) => shop.setMoves(docs),
     onClosings: (docs) => shop.setClosings(docs),
-    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs) } : {}),
+    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs), onCapitals: (docs) => shop.setCapitals(docs), onPurchases: (docs) => shop.setPurchases(docs) } : {}),
     onError: (e) => {
       // Si la nube rechaza la lectura, puede ser que cambió la contraseña de trabajador.
       if (e.kind === 'permission-denied') auth.checkWorkerPasswordChanged();

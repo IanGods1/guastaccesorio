@@ -60,6 +60,16 @@ Botón **Hacer inventario** en el inicio (administrador y trabajadores). Es una 
 
 Cada producto tiene tres precios: **costo** (lo que te cuesta; **solo el administrador lo ve**, se guarda aparte en `costs`), **venta** (a cómo sale) y **para dar** (lo más bajo que se puede dar; lo ven los trabajadores). Al anotar una venta por debajo del precio para dar, la app avisa antes de confirmar (no lo bloquea). El administrador ve en Precios el costo y cuánto gana, en Inventario el valor a costo, y en Ventas la ganancia aproximada del día (venta − costo actual).
 
+## Código de costo (letras) y Capital
+
+**Publica otra vez `firestore.rules`** (agrega `capital` y `purchases`, solo para el administrador).
+
+- **Código de costo:** el costo se muestra con letras con la clave **SUMEXICANO** (S=0 U=1 M=2 E=3 X=4 I=5 C=6 A=7 N=8 O=9; ej. Q15 = UI, Q80 = NS, Q30.67 = ES.CA). El trabajador ve el código (nunca el número, que sigue guardado aparte solo para el administrador) en Ventas, Precios e Inventario. Al escribir el costo de un producto se puede usar el número o las letras, y la app muestra la conversión. *Inventario → Poner código de costo a N productos* lo agrega a los que ya tenían costo. La clave está en `src/core/costcode.js`. Es solo una forma de disimular el costo, no una protección fuerte.
+- **Capital** (botón solo para el administrador): capital total y resumen del mes (ventas, costo de lo vendido, ganancia, compras), por categoría. Dos formas de llevar cada categoría:
+  - **Por capital** ("bolsa", ej. Protectores, Case): sin contar piezas. Pones el capital que tienes hoy; desde ese día baja por el **costo** de lo que se vende (el costo del producto, o un % del precio de venta si no tiene) y sube con las **compras** que anotes. Sus productos no muestran existencias.
+  - **Por productos** (las demás): capital = existencias × costo. En Inventario, *Anotar compra de este producto* (piezas y total pagado) suma las existencias, actualiza el costo con el **promedio** y anota la compra.
+  Si hay ventas sin costo, la pantalla avisa. Prueba: `npm run build:test && NODE_PATH=$(npm root -g) node e2e/capital.cjs`.
+
 ## Códigos de barras y etiquetas
 
 **Publica otra vez `firestore.rules`** (agrega la colección `barcodes`).

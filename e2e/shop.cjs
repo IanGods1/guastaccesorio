@@ -42,7 +42,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
     await page.getByPlaceholder('ej. Ventilador').fill(name);
     await page.getByPlaceholder('ej. 120 o 49.50').fill(price);
     if (name === 'Ventilador') {
-      await page.getByPlaceholder('ej. 80 (solo lo ves tú)').fill('80');
+      await page.getByPlaceholder('ej. 80, o en letras: NS').fill('80');
       await page.getByPlaceholder('ej. 100 (lo más bajo que se da)').fill('100');
     }
     await page.getByPlaceholder('ej. 20').fill(stock);
@@ -230,7 +230,9 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await text('Ventilador', { exact: true }).waitFor();
   await text('Q120.00').waitFor();
   await text('Para dar: Q100.00').waitFor(); // el trabajador ve el precio para dar
-  assert.equal(await text(/Costo Q/).count(), 0); // pero no el costo
+  await text('Costo NS').waitFor(); // ve el costo en código de letras (80 = NS)
+  assert.equal(await text(/Costo Q/).count(), 0); // pero no el número
+  assert.equal(await text(/gana/).count(), 0);
   await page.getByLabel('Buscar precio').fill('50');
   await text('Cargador', { exact: true }).waitFor();
   assert.equal(await text('Ventilador', { exact: true }).count(), 0);
@@ -255,7 +257,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await text('Lo que se vendió (las dos cajas)').waitFor();
   await text('Ganancia aproximada').waitFor(); // el administrador ve su ganancia (venta − costo)
   await page.goto(url + '#/prices');
-  await text('Costo Q80.00 · gana Q40.00').waitFor();
+  await text('Costo NS · gana Q40.00').waitFor();
   await shot('5-admin');
 
   // Historial como administrador: puede borrar una venta y reabrir (liberar) una cuenta guardada

@@ -42,8 +42,8 @@ export function PricesScreen(app) {
           return h(
             'div',
             { class: 'list-item' },
-            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, p.name), h('div', { class: 'li-sub' }, `${p.category || NO_CATEGORY} · ${n <= 0 ? 'agotado' : `hay ${n}`}`)),
-            h('div', { class: 'price-col' }, h('b', { class: 'price-big' }, money(p.price)), p.give ? h('div', { class: 'li-sub' }, `Para dar: ${money(p.give)}`) : null, isAdmin && shop.costOf(p.id) ? h('div', { class: 'li-sub' }, `Costo ${money(shop.costOf(p.id))} · gana ${money(p.price - shop.costOf(p.id))}`) : null),
+            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, p.name), h('div', { class: 'li-sub' }, `${p.category || NO_CATEGORY}${p.pool ? '' : ` · ${n <= 0 ? 'agotado' : `hay ${n}`}`}`)),
+            h('div', { class: 'price-col' }, h('b', { class: 'price-big' }, money(p.price)), p.give ? h('div', { class: 'li-sub' }, `Para dar: ${money(p.give)}`) : null, p.costCode ? h('div', { class: 'li-sub' }, `Costo ${p.costCode}${isAdmin && shop.costOf(p.id) ? ` · gana ${money(p.price - shop.costOf(p.id))}` : ''}`) : null),
           );
         }),
       ),
