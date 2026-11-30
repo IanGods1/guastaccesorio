@@ -55,7 +55,7 @@ export function openScanner({ title = 'Escanear código de barras', continuous =
     overlay.remove();
   };
 
-  const manual = h('input', { class: 'input', inputmode: 'numeric', placeholder: 'O escribe el código', autocomplete: 'off', 'aria-label': 'Escribir código', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), handle(manual.value.trim(), true)) });
+  const manual = h('input', { class: 'input', inputmode: 'numeric', placeholder: 'O escríbelo aquí', autocomplete: 'off', 'aria-label': 'Escribir a mano', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), handle(manual.value.trim(), true)) });
   const overlay = h(
     'div',
     { class: 'scanner', role: 'dialog', 'aria-modal': 'true' },

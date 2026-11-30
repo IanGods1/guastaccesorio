@@ -12,7 +12,7 @@ export function PricesScreen(app) {
   const chips = h('div', { class: 'brand-filter' });
   const list = h('div', { class: 'stack' });
   const input = h('input', {
-    class: 'input', type: 'search', placeholder: 'Buscar por nombre, precio o código', autocomplete: 'off', 'aria-label': 'Buscar precio',
+    class: 'input', type: 'search', placeholder: 'Buscar producto o precio', autocomplete: 'off', 'aria-label': 'Buscar precio',
     oninput: (e) => ((query = e.target.value), render()),
     // Un lector de códigos escribe el código y manda Enter: se muestra solo ese producto.
     onkeydown: (e) => {

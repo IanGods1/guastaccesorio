@@ -36,7 +36,7 @@ export function SalesScreen(app) {
   // Buscador de productos: por nombre, precio, categoría o código. Un lector de códigos (USB o Bluetooth)
   // escribe el código y manda Enter, y eso elige el producto.
   const search = h('input', {
-    class: 'input', type: 'search', placeholder: 'Nombre, precio o código', autocomplete: 'off', 'aria-label': 'Buscar producto',
+    class: 'input', type: 'search', placeholder: 'Buscar producto', autocomplete: 'off', 'aria-label': 'Buscar producto',
     oninput: () => renderPicker(),
     onkeydown: (e) => {
       if (e.key !== 'Enter') return;

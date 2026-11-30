@@ -13,7 +13,7 @@ export function InventoryScreen(app) {
   const chips = h('div', { class: 'brand-filter' });
   const adminHost = h('div', { class: 'stack' });
   const list = h('div', { class: 'stack' });
-  const input = h('input', { class: 'input', type: 'search', placeholder: 'Buscar por nombre, precio o código', autocomplete: 'off', oninput: (e) => ((filter = e.target.value), render()) });
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Buscar producto o precio', autocomplete: 'off', 'aria-label': 'Buscar en el inventario', oninput: (e) => ((filter = e.target.value), render()) });
 
   const int = (t) => (/^-?\d{1,5}$/.test(String(t).trim()) ? Number(t) : null);
 

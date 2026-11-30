@@ -11,6 +11,16 @@ export function h(tag, props, ...children) {
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else el.setAttribute(k, v === true ? '' : String(v));
   }
+  // Sin sugerencias de autorrelleno (contactos, códigos del correo, contraseñas) en campos de texto.
+  if (tag === 'input' || tag === 'textarea') {
+    const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+    if (!['password', 'checkbox', 'radio', 'file', 'hidden', 'range'].includes(type)) {
+      if (!el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+      el.setAttribute('data-lpignore', 'true');
+      el.setAttribute('data-1p-ignore', '');
+      el.setAttribute('data-form-type', 'other');
+    }
+  }
   append(el, children);
   return el;
 }

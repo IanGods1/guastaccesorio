@@ -62,9 +62,9 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await btn('Ventiladores', { exact: true }).click();
   assert.equal(await text('Cargador', { exact: true }).count(), 0);
   await btn('Todas', { exact: true }).click();
-  await page.getByLabel('Buscar por nombre, precio o código').or(page.getByPlaceholder('Buscar por nombre, precio o código')).first().fill('50');
+  await page.getByLabel('Buscar en el inventario').or(page.getByPlaceholder('Buscar en el inventario')).first().fill('50');
   await text('Cargador', { exact: true }).waitFor(); // buscar por precio
-  await page.getByPlaceholder('Buscar por nombre, precio o código').fill('');
+  await page.getByLabel('Buscar en el inventario').fill('');
   log('categorías (de la lista y nuevas), filtro por categoría y búsqueda por precio en el inventario');
   await text('20 en existencia').first().waitFor();
   await shot('1-inventario-admin');

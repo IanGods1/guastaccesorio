@@ -35,7 +35,7 @@ export function CountScreen(app) {
   const state = { productId: '', phase: 'count' };
 
   const search = h('input', {
-    class: 'input', type: 'search', placeholder: 'Nombre, precio, código', autocomplete: 'off', 'aria-label': 'Buscar producto',
+    class: 'input', type: 'search', placeholder: 'Buscar producto', autocomplete: 'off', 'aria-label': 'Buscar producto',
     oninput: () => renderPicker(),
     onkeydown: (e) => {
       if (e.key !== 'Enter') return;
