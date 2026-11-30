@@ -79,6 +79,7 @@ export function HomeScreen(app) {
           tile({ icon: 'check', title: 'Hacer inventario', onclick: () => app.router.go('/count') }),
           tile({ icon: 'box', title: 'Inventario', onclick: () => app.router.go('/inventory') }),
           isAdmin ? tile({ icon: 'money', title: 'Capital', onclick: () => app.router.go('/capital') }) : null,
+          isAdmin ? tile({ icon: 'edit', title: 'Trabajadores', onclick: () => app.router.go('/workers') }) : null,
           isAdmin
             ? tile({ icon: 'edit', title: 'Administrar datos', sub: ready ? plural(nGroups, 'grupo', 'grupos') : '…', onclick: () => app.router.go('/admin') })
             : null,

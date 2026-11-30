@@ -4,9 +4,12 @@
 //    contraseña de trabajador (se revisa al abrir y en vivo si hay internet).
 //  - Sin internet se sigue usando la última sesión válida.
 import { derive, newSalt, DEFAULT_ITERATIONS } from './core/passwords.js';
+import { normalizeUsername, validateUsername, cleanName } from './core/workers.js';
 
 export const MIN_PASSWORD_LENGTH = 6;
 export const PASSWORD_CHANGED_MESSAGE = 'La contraseña cambió. Pide la nueva al administrador';
+export const WORKER_DISABLED_MESSAGE = 'Tu cuenta fue desactivada. Habla con el administrador';
+export const BAD_LOGIN_MESSAGE = 'Usuario o contraseña incorrectos';
 export const MAX_ATTEMPTS = 5;
 export const LOCK_MS = 60000;
 
@@ -68,6 +71,20 @@ export class AuthManager {
   set role(v) {
     if (v) this.storage.setItem('gc_role', v);
     else this.storage.removeItem('gc_role');
+  }
+  /** Trabajador con usuario propio: { id, name }; null si entró con la contraseña general o es administrador. */
+  get workerInfo() {
+    const id = this.storage.getItem('gc_worker_id');
+    return id && this.role === 'WORKER' ? { id, name: this.storage.getItem('gc_worker_name') || id } : null;
+  }
+  setWorkerInfo(info) {
+    if (info) {
+      this.storage.setItem('gc_worker_id', info.id);
+      this.storage.setItem('gc_worker_name', info.name);
+    } else {
+      this.storage.removeItem('gc_worker_id');
+      this.storage.removeItem('gc_worker_name');
+    }
   }
   get workerVersion() {
     return Number(this.storage.getItem('gc_worker_version') ?? -1);
@@ -145,10 +162,13 @@ export class AuthManager {
     this.busyForeground = true;
     try {
       if (!this.configUnsub) {
-        // Aviso instantáneo si cambia la contraseña mientras la página está abierta.
-        this.configUnsub = this.backend.listenConfig((config) => {
-          if (this.role === 'WORKER' && config.workerVersion !== this.workerVersion) this.logoutWorkerPasswordChanged();
-        });
+        const named = this.workerInfo;
+        // Aviso instantáneo si cambia la contraseña (o se desactiva la cuenta) mientras la página está abierta.
+        this.configUnsub = named
+          ? this.backend.listenWorker(named.id, (w) => this.checkNamedWorker(w))
+          : this.backend.listenConfig((config) => {
+              if (this.role === 'WORKER' && config.workerVersion !== this.workerVersion) this.logoutWorkerPasswordChanged();
+            });
       }
       await this.checkWorkerPasswordChanged();
     } finally {
@@ -156,26 +176,35 @@ export class AuthManager {
     }
   }
 
+  /** Cuenta de un trabajador con usuario: ¿sigue existiendo, activa y con la misma contraseña? */
+  checkNamedWorker(w) {
+    if (this.role !== 'WORKER' || !this.workerInfo) return;
+    if (!w || !w.active) return this.logoutWorkerPasswordChanged(WORKER_DISABLED_MESSAGE);
+    if (w.version !== this.workerVersion) this.logoutWorkerPasswordChanged();
+  }
+
   /** Revisa en Firebase si la contraseña de trabajador cambió. Sin internet no hace nada. */
   async checkWorkerPasswordChanged() {
     if (this.role !== 'WORKER') return;
-    let config;
+    const named = this.workerInfo;
     try {
-      config = await this.backend.getConfig();
+      if (named) return this.checkNamedWorker(await this.backend.getWorker(named.id));
+      const config = await this.backend.getConfig();
+      if (config && config.workerVersion !== this.workerVersion) this.logoutWorkerPasswordChanged();
     } catch {
-      return;
+      // sin internet: se sigue con la última sesión válida
     }
-    if (config && config.workerVersion !== this.workerVersion) this.logoutWorkerPasswordChanged();
   }
 
-  logoutWorkerPasswordChanged() {
+  logoutWorkerPasswordChanged(message = PASSWORD_CHANGED_MESSAGE) {
     if (this.role !== 'WORKER') return;
     this.configUnsub?.();
     this.configUnsub = null;
     this.role = null;
-    this.pendingMessage = PASSWORD_CHANGED_MESSAGE;
+    this.setWorkerInfo(null);
+    this.pendingMessage = message;
     this.backend.signOut();
-    this.setState({ kind: 'logged-out', message: PASSWORD_CHANGED_MESSAGE });
+    this.setState({ kind: 'logged-out', message });
   }
 
   // ---------------------------------------------------------------- Primer uso
@@ -205,10 +234,11 @@ export class AuthManager {
   // ---------------------------------------------------------------- Ingreso
 
   /** Devuelve null si entró, o el mensaje de error. */
-  async login(password) {
+  async login(password, username = '') {
     const locked = this.remainingLockSeconds();
     if (locked > 0) return `Demasiados intentos. Espera ${locked} segundos.`;
     if (!password) return 'Escribe la contraseña';
+    if (String(username).trim()) return this.loginNamed(username, password);
     try {
       const config = await this.backend.getConfig();
       if (!config) {
@@ -226,6 +256,7 @@ export class AuthManager {
       }
       if (isWorker) {
         this.workerVersion = config.workerVersion;
+        this.setWorkerInfo(null);
         this.completeLogin('WORKER');
         return null;
       }
@@ -237,6 +268,29 @@ export class AuthManager {
         throw e;
       }
       this.completeLogin('ADMIN');
+      return null;
+    } catch (e) {
+      return e.kind === 'no-connection' ? 'Sin conexión a internet. Conéctate para entrar.' : cloudErrorMessage(e);
+    }
+  }
+
+  /** Trabajador con usuario y contraseña propios. */
+  async loginNamed(username, password) {
+    const id = normalizeUsername(username);
+    try {
+      if (validateUsername(id)) return this.registerFailure() ? 'Demasiados intentos: espera 1 minuto.' : BAD_LOGIN_MESSAGE;
+      const w = await this.backend.getWorker(id);
+      if (!w || !w.active) return this.registerFailure() ? 'Demasiados intentos: espera 1 minuto.' : BAD_LOGIN_MESSAGE;
+      const token = await derive(password, w.salt, w.iterations);
+      try {
+        await this.backend.startWorkerSession(token, id);
+      } catch (e) {
+        if (e.kind === 'permission-denied') return this.registerFailure() ? 'Demasiados intentos: espera 1 minuto.' : BAD_LOGIN_MESSAGE;
+        throw e;
+      }
+      this.workerVersion = w.version;
+      this.setWorkerInfo({ id, name: w.name });
+      this.completeLogin('WORKER');
       return null;
     } catch (e) {
       return e.kind === 'no-connection' ? 'Sin conexión a internet. Conéctate para entrar.' : cloudErrorMessage(e);
@@ -284,6 +338,68 @@ export class AuthManager {
       };
     } catch (e) {
       return { ok: false, message: cloudErrorMessage(e) };
+    }
+  }
+
+  // ---- Trabajadores con usuario (administrador)
+
+  /** @returns {Promise<{ok: boolean, message: string}>} */
+  async addWorker({ name, username, password }) {
+    if (this.role !== 'ADMIN') return { ok: false, message: 'Solo el administrador puede agregar trabajadores' };
+    const id = normalizeUsername(username);
+    const nm = cleanName(name);
+    if (!nm) return { ok: false, message: 'Escribe el nombre del trabajador' };
+    const bad = validateUsername(id);
+    if (bad) return { ok: false, message: bad };
+    if (String(password ?? '').length < MIN_PASSWORD_LENGTH) return { ok: false, message: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres` };
+    try {
+      if (await this.backend.getWorker(id)) return { ok: false, message: 'Ese usuario ya existe. Elige otro.' };
+      const salt = newSalt();
+      const token = await derive(password, salt, DEFAULT_ITERATIONS);
+      await this.backend.saveWorker(id, { name: nm, active: true, salt, iterations: DEFAULT_ITERATIONS, version: 1, createdAt: this.clock() }, token);
+      return { ok: true, message: `Trabajador "${nm}" creado. Usuario: ${id}` };
+    } catch (e) {
+      return { ok: false, message: e.kind === 'no-connection' ? 'Necesitas internet para agregar trabajadores' : cloudErrorMessage(e) };
+    }
+  }
+
+  /** Nueva contraseña de un trabajador: se cierra su sesión en todos sus teléfonos. */
+  async changeNamedWorkerPassword(id, newPassword) {
+    if (this.role !== 'ADMIN') return { ok: false, message: 'Solo el administrador puede cambiar contraseñas' };
+    if (String(newPassword ?? '').length < MIN_PASSWORD_LENGTH) return { ok: false, message: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres` };
+    try {
+      const w = await this.backend.getWorker(id);
+      if (!w) return { ok: false, message: 'Ese trabajador ya no existe' };
+      const salt = newSalt();
+      const token = await derive(newPassword, salt, DEFAULT_ITERATIONS);
+      await this.backend.saveWorker(id, { ...w, salt, iterations: DEFAULT_ITERATIONS, version: (w.version ?? 1) + 1 }, token);
+      return { ok: true, message: 'Contraseña cambiada. Se cerró su sesión en sus teléfonos.' };
+    } catch (e) {
+      return { ok: false, message: e.kind === 'no-connection' ? 'Necesitas internet para cambiar la contraseña' : cloudErrorMessage(e) };
+    }
+  }
+
+  /** Activa o desactiva a un trabajador (desactivado: no puede entrar y se cierra su sesión). */
+  async setWorkerActive(id, active) {
+    if (this.role !== 'ADMIN') return { ok: false, message: 'Solo el administrador puede hacer esto' };
+    try {
+      const w = await this.backend.getWorker(id);
+      if (!w) return { ok: false, message: 'Ese trabajador ya no existe' };
+      const token = await this.backend.getPrivateWorkerToken(id);
+      await this.backend.saveWorker(id, { ...w, active }, token);
+      return { ok: true, message: active ? 'Trabajador activado' : 'Trabajador desactivado' };
+    } catch (e) {
+      return { ok: false, message: e.kind === 'no-connection' ? 'Necesitas internet' : cloudErrorMessage(e) };
+    }
+  }
+
+  async removeWorker(id) {
+    if (this.role !== 'ADMIN') return { ok: false, message: 'Solo el administrador puede hacer esto' };
+    try {
+      await this.backend.deleteWorker(id);
+      return { ok: true, message: 'Trabajador eliminado' };
+    } catch (e) {
+      return { ok: false, message: e.kind === 'no-connection' ? 'Necesitas internet' : cloudErrorMessage(e) };
     }
   }
 

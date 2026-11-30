@@ -134,6 +134,22 @@ export function daySales(moves, day, caja = null) {
   return { sales, total, count };
 }
 
+/** Quién vendió: el nombre del trabajador, "Administrador" o "Contraseña general" (trabajador sin usuario propio). */
+export const sellerOf = (s) => s.workerName || (s.by === 'admin' ? 'Administrador' : 'Contraseña general');
+
+/** Ventas agrupadas por quien vendió: [{ name, qty, total }] de mayor a menor total. */
+export function byWorker(sales) {
+  const map = new Map();
+  for (const s of sales) {
+    const name = sellerOf(s);
+    const cur = map.get(name) ?? { name, qty: 0, total: 0 };
+    cur.qty += s.qty;
+    cur.total = round2(cur.total + s.qty * s.price);
+    map.set(name, cur);
+  }
+  return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
 /** Ganancia aproximada de unas ventas (precio vendido − costo actual). null si ningún producto tiene costo. */
 export function profitOf(sales, costOf) {
   let withCost = 0;
@@ -172,14 +188,14 @@ export function dayOverview(moves, closings, day) {
 
 // ---------------------------------------------------------------- Documentos a guardar
 
-export function saleDoc({ product, qty, price, caja, day, by, costCode = '', at = Date.now() }) {
-  return { productId: product.id, productName: product.name, kind: 'sale', qty, price: round2(price), caja, day, by, at, ...(costCode ? { costCode } : {}) };
+export function saleDoc({ product, qty, price, caja, day, by, costCode = '', worker = null, at = Date.now() }) {
+  return { productId: product.id, productName: product.name, kind: 'sale', qty, price: round2(price), caja, day, by, at, ...(costCode ? { costCode } : {}), ...(worker?.id ? { worker: worker.id, workerName: worker.name } : {}) };
 }
 
 export function stockDoc({ product, qty, kind, by, at = Date.now() }) {
   return { productId: product.id, productName: product.name, kind, qty, day: dayString(new Date(at)), by, at };
 }
 
-export function closingDoc({ day, caja, fondo, sold, count, by, at = Date.now() }) {
-  return { day, caja, fondo: round2(fondo), sold: round2(sold), count, by, at };
+export function closingDoc({ day, caja, fondo, sold, count, by, worker = null, at = Date.now() }) {
+  return { day, caja, fondo: round2(fondo), sold: round2(sold), count, by, at, ...(worker?.id ? { worker: worker.id, workerName: worker.name } : {}) };
 }

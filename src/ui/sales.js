@@ -154,7 +154,7 @@ export function SalesScreen(app) {
       confirmText: 'Sí, anotar',
     });
     if (!ok) return;
-    shop.recordSale({ product, qty: q, price: pr, caja: state.caja, day: day(), by, costCode: product.pool ? code : '' }).catch(() => {});
+    shop.recordSale({ product, qty: q, price: pr, caja: state.caja, day: day(), by, costCode: product.pool ? code : '', worker: app.auth.workerInfo }).catch(() => {});
     qty.value = '1';
     costCode.value = '';
     toast(`Anotado: ${q} × ${product.name}`);
@@ -183,7 +183,7 @@ export function SalesScreen(app) {
               return;
             }
             close();
-            shop.closeDay({ day: day(), caja: state.caja, fondo: f, sold: total, count, by }).catch(() => {});
+            shop.closeDay({ day: day(), caja: state.caja, fondo: f, sold: total, count, by, worker: app.auth.workerInfo }).catch(() => {});
             toast('Cuenta guardada ✓');
           },
         },
@@ -208,7 +208,7 @@ export function SalesScreen(app) {
           c.closed
             ? null
             : sales.length
-            ? sales.map((s) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, `${s.qty} × ${s.productName}`, h('span', { class: 'muted small' }, `  ${fmtTime(s.at)}`)), h('b', null, money(s.qty * s.price))))
+            ? sales.map((s) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, `${s.qty} × ${s.productName}`, h('span', { class: 'muted small' }, `  ${fmtTime(s.at)}${s.workerName ? ` · ${s.workerName}` : ''}`)), h('b', null, money(s.qty * s.price))))
             : h('div', { class: 'list-item compact muted' }, 'Sin ventas todavía'),
         );
       }),
@@ -364,7 +364,7 @@ export function SalesScreen(app) {
                 h(
                   'div',
                   { class: 'list-item' },
-                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, `${s.qty} × ${s.productName}`), h('div', { class: 'li-sub' }, `${money(s.price)} c/u${s.costCode ? ` · costo ${s.costCode}` : ''} · ${fmtTime(s.at)}`)),
+                  h('div', { class: 'grow' }, h('div', { class: 'li-title' }, `${s.qty} × ${s.productName}`), h('div', { class: 'li-sub' }, `${money(s.price)} c/u${s.costCode ? ` · costo ${s.costCode}` : ''} · ${fmtTime(s.at)}${s.workerName ? ` · ${s.workerName}` : ''}`)),
                   h('b', null, money(s.qty * s.price)),
                   isAdmin ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar venta', style: { color: 'var(--error)' }, onclick: () => removeSale(s) }, icon('delete')) : null,
                 ),

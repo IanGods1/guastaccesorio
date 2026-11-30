@@ -24,6 +24,7 @@ import { PricesScreen } from './ui/prices.js';
 import { HistoryScreen } from './ui/history.js';
 import { CountScreen } from './ui/count.js';
 import { CapitalScreen } from './ui/capital.js';
+import { WorkersScreen } from './ui/workers.js';
 import { ShopStore } from './core/shop-store.js';
 import { themeCss, barColor, DEFAULT_COLOR } from './core/theme.js';
 
@@ -112,6 +113,7 @@ function routeScreen({ path, query }) {
   if (path === '/admin') return AdminScreen(app);
   if (path === '/admin/models') return ModelsScreen(app, { admin: true });
   if (path === '/settings') return SettingsScreen(app);
+  if (path === '/workers') return WorkersScreen(app);
   if (path === '/paste') return PasteScreen(app);
   if (path === '/scan') return ScanScreen(app);
   if (path === '/group/new') return GroupEditScreen(app, { id: null, type: query.type === 'GLASS' ? 'GLASS' : 'CASE', variant: query.variant ?? 'NORMAL' });
@@ -154,7 +156,7 @@ function startSync() {
     onProducts: (docs) => shop.setProducts(docs),
     onMoves: (docs) => shop.setMoves(docs),
     onClosings: (docs) => shop.setClosings(docs),
-    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs), onCapitals: (docs) => shop.setCapitals(docs), onPurchases: (docs) => shop.setPurchases(docs) } : {}),
+    ...(auth.role === 'ADMIN' ? { onCosts: (docs) => shop.setCosts(docs), onCapitals: (docs) => shop.setCapitals(docs), onPurchases: (docs) => shop.setPurchases(docs), onWorkers: (docs) => shop.setWorkers(docs) } : {}),
     onError: (e) => {
       // Si la nube rechaza la lectura, puede ser que cambió la contraseña de trabajador.
       if (e.kind === 'permission-denied') auth.checkWorkerPasswordChanged();

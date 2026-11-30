@@ -6,7 +6,7 @@
 //    cuenta "sin costo" y se avisa).
 //  · POR PRODUCTOS (todas las demás): capital = existencias × costo de cada producto (sale solo).
 // Lógica pura. Solo el administrador usa esto (los costos son solo suyos).
-import { CATEGORIES, NO_CATEGORY } from './shop.js';
+import { CATEGORIES, NO_CATEGORY, sellerOf } from './shop.js';
 import { decodeCost } from './costcode.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -48,7 +48,7 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
       cats.set(category, {
         category, pool: !!cap, initial: cap?.initial ?? 0, since: cap?.since ?? '0000-00-00', pct: cap?.pct ?? 0,
         purchases: 0, cogs: 0, income: 0, stockValue: 0, products: 0,
-        month: { income: 0, cogs: 0, purchases: 0, unknown: 0, sales: 0 }, unknownProducts: new Set(), byCode: new Map(), byCaja: {},
+        month: { income: 0, cogs: 0, purchases: 0, unknown: 0, sales: 0 }, unknownProducts: new Set(), byCode: new Map(), byCaja: {}, byWorker: new Map(),
       });
     }
     return cats.get(category);
@@ -81,6 +81,12 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
       bc.cost += cogs;
       bc.income += income;
       c.byCode.set(code, bc);
+      const who = sellerOf(m);
+      const bw = c.byWorker.get(who) ?? { name: who, qty: 0, cost: 0, income: 0 };
+      bw.qty += m.qty;
+      bw.cost += cogs;
+      bw.income += income;
+      c.byWorker.set(who, bw);
       const cj = (c.byCaja[m.caja] ??= { caja: m.caja, qty: 0, cost: 0, income: 0 });
       cj.qty += m.qty;
       cj.cost += cogs;
@@ -109,6 +115,7 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
     month: { income: round2(c.month.income), cogs: round2(c.month.cogs), profit: round2(c.month.income - c.month.cogs), purchases: round2(c.month.purchases), sales: c.month.sales, unknown: c.month.unknown },
     unknownProducts: [...c.unknownProducts],
     byCode: [...c.byCode.values()].map((x) => ({ ...x, cost: round2(x.cost), income: round2(x.income) })).sort((a, b) => b.cost - a.cost),
+    byWorker: [...c.byWorker.values()].map((x) => ({ ...x, cost: round2(x.cost), income: round2(x.income) })).sort((a, b) => b.cost - a.cost),
     byCaja: Object.values(c.byCaja).map((x) => ({ ...x, cost: round2(x.cost), income: round2(x.income) })).sort((a, b) => a.caja.localeCompare(b.caja)),
   }));
   // Solo las categorías POR CAPITAL (Case, Protectores…): el capital de lo demás se ve en Inventario.

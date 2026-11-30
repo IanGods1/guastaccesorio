@@ -217,7 +217,7 @@ export class FirebaseBackend {
   // ---------------------------------------------------------------- Trabajador
 
   /** Registra la sesión del trabajador. Falla con 'permission-denied' si la contraseña no es la actual. */
-  startWorkerSession(workerToken) {
+  startWorkerSession(workerToken, workerId = null) {
     return wrap(async () => {
       let user = this.auth.currentUser;
       if (!user || !user.isAnonymous) {
@@ -225,7 +225,49 @@ export class FirebaseBackend {
         user = (await signInAnonymously(this.auth)).user;
       }
       const batch = writeBatch(this.db);
-      batch.set(doc(this.db, 'sessions', user.uid), { token: workerToken });
+      batch.set(doc(this.db, 'sessions', user.uid), { token: workerToken, ...(workerId ? { worker: workerId } : {}) });
+      await withTimeout(batch.commit());
+    });
+  }
+
+  // ---------------------------------------------------------------- Trabajadores con usuario
+
+  /** Datos públicos de un trabajador (nombre, sal, versión, activo) o null si no existe. */
+  getWorker(id) {
+    return wrap(async () => {
+      const snap = await withTimeout(getDocFromServer(doc(this.db, 'workers', id)));
+      return snap.exists() ? snap.data() : null;
+    });
+  }
+
+  /** Avisa si cambia o se borra la cuenta de este trabajador (contraseña nueva, desactivado…). */
+  listenWorker(id, callback) {
+    return onSnapshot(doc(this.db, 'workers', id), (snap) => callback(snap.exists() ? snap.data() : null), () => {});
+  }
+
+  /** Administrador: crea o actualiza un trabajador (datos públicos + clave privada). */
+  saveWorker(id, publicDoc, token) {
+    return wrap(async () => {
+      const batch = writeBatch(this.db);
+      batch.set(doc(this.db, 'workers', id), publicDoc);
+      batch.set(doc(this.db, 'private_workers', id), { token });
+      await withTimeout(batch.commit());
+    });
+  }
+
+  /** Clave privada de un trabajador (solo la lee el administrador). */
+  getPrivateWorkerToken(id) {
+    return wrap(async () => {
+      const snap = await withTimeout(getDocFromServer(doc(this.db, 'private_workers', id)));
+      return snap.exists() ? (snap.data().token ?? null) : null;
+    });
+  }
+
+  deleteWorker(id) {
+    return wrap(async () => {
+      const batch = writeBatch(this.db);
+      batch.delete(doc(this.db, 'workers', id));
+      batch.delete(doc(this.db, 'private_workers', id));
       await withTimeout(batch.commit());
     });
   }
@@ -237,7 +279,7 @@ export class FirebaseBackend {
   // ---------------------------------------------------------------- Datos
 
   /** Escucha modelos y grupos. Los callbacks reciben {id: documento}. Devuelve una función para parar. */
-  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onError }) {
+  listen({ onModels, onGroups, onProducts, onMoves, onClosings, onCosts, onCapitals, onPurchases, onWorkers, onError }) {
     const toMap = (snap) => Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
     const subs = [
       ['models', onModels],
@@ -248,6 +290,7 @@ export class FirebaseBackend {
       ['costs', onCosts],
       ['capital', onCapitals],
       ['purchases', onPurchases],
+      ['workers', onWorkers],
     ]
       .filter(([, cb]) => cb)
       .map(([name, cb]) => onSnapshot(collection(this.db, name), (s) => cb(toMap(s)), (e) => onError(mapError(e))));

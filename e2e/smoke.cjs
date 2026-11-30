@@ -127,7 +127,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await page.goto(url + '#/settings');
   await text('Conectado a Firebase').waitFor();
   await shot('configuracion');
-  await btn('Cambiar contraseña de trabajador').click();
+  await btn('Cambiar la contraseña general de trabajadores').click();
   const dpw = page.locator('.dialog input[type=password]');
   await dpw.nth(0).fill('abc');
   await dpw.nth(1).fill('abc');

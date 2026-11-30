@@ -188,3 +188,88 @@ test('segundo teléfono en el primer uso: las contraseñas ya existen', async ()
   await other.auth.initialize();
   assert.equal(other.auth.state.kind, 'logged-out');
 });
+
+// ---------------------------------------------------------------- Trabajadores con usuario
+
+test('trabajadores con usuario: el administrador los crea y cada uno entra con su usuario y contraseña', async () => {
+  const cloud = newCloud();
+  const admin = await setupCloud(cloud);
+  assert.deepEqual(await admin.auth.addWorker({ name: 'Ana López', username: 'Ana', password: 'ana-clave1' }), { ok: true, message: 'Trabajador "Ana López" creado. Usuario: ana' });
+  assert.match((await admin.auth.addWorker({ name: 'Otra Ana', username: 'ANA', password: 'otra-clave' })).message, /ya existe/);
+  assert.match((await admin.auth.addWorker({ name: 'Luis', username: 'lu', password: 'luis-clave' })).message, /al menos 3/);
+  assert.match((await admin.auth.addWorker({ name: 'Luis', username: 'luis', password: '123' })).message, /al menos 6/);
+  assert.match((await admin.auth.addWorker({ name: '', username: 'luis', password: 'luis-clave' })).message, /nombre/);
+
+  const ana = phone(cloud);
+  await ana.auth.initialize();
+  assert.equal(await ana.auth.login('mala-clave', 'ana'), 'Usuario o contraseña incorrectos');
+  assert.equal(await ana.auth.login('ana-clave1', 'nadie'), 'Usuario o contraseña incorrectos'); // usuario que no existe
+  assert.equal(await ana.auth.login('ana-clave1', ' ANA '), null); // mayúsculas y espacios no importan
+  assert.deepEqual(ana.auth.state, { kind: 'logged-in', role: 'WORKER' });
+  assert.deepEqual(ana.auth.workerInfo, { id: 'ana', name: 'Ana López' });
+  assert.equal(ana.backend.canRead(), true);
+
+  // sigue funcionando la contraseña general, sin usuario
+  const otro = phone(cloud);
+  await otro.auth.initialize();
+  assert.equal(await otro.auth.login('trabajo-123'), null);
+  assert.equal(otro.auth.workerInfo, null);
+  // y la sesión se conserva al reabrir
+  const again = reopen(ana);
+  await again.auth.initialize();
+  assert.deepEqual(again.auth.workerInfo, { id: 'ana', name: 'Ana López' });
+});
+
+test('trabajadores con usuario: contraseña nueva, desactivar y eliminar cierran su sesión', async () => {
+  const cloud = newCloud();
+  const admin = await setupCloud(cloud);
+  await admin.auth.addWorker({ name: 'Ana', username: 'ana', password: 'ana-clave1' });
+  const ana = phone(cloud);
+  await ana.auth.initialize();
+  await ana.auth.login('ana-clave1', 'ana');
+  await ana.auth.onForeground();
+
+  // la contraseña general cambia: Ana no se entera (tiene la suya)
+  await admin.auth.changeWorkerPassword('nueva-general');
+  assert.equal(ana.auth.state.kind, 'logged-in');
+  assert.equal(ana.backend.canRead(), true);
+
+  // cambia la contraseña de Ana: se cierra su sesión
+  assert.equal((await admin.auth.changeNamedWorkerPassword('ana', 'ana-nueva')).ok, true);
+  assert.equal(ana.auth.state.kind, 'logged-out');
+  assert.equal(ana.auth.state.message, PASSWORD_CHANGED_MESSAGE);
+  assert.equal(ana.backend.canRead(), false);
+  assert.equal(await ana.auth.login('ana-clave1', 'ana'), 'Usuario o contraseña incorrectos'); // la vieja ya no
+  assert.equal(await ana.auth.login('ana-nueva', 'ana'), null);
+
+  // desactivar
+  await ana.auth.onForeground();
+  assert.equal((await admin.auth.setWorkerActive('ana', false)).ok, true);
+  assert.equal(ana.auth.state.kind, 'logged-out');
+  assert.match(ana.auth.state.message, /desactivada/);
+  assert.equal(ana.backend.canRead(), false);
+  assert.equal(await ana.auth.login('ana-nueva', 'ana'), 'Usuario o contraseña incorrectos');
+  // volver a activar
+  assert.equal((await admin.auth.setWorkerActive('ana', true)).ok, true);
+  assert.equal(await ana.auth.login('ana-nueva', 'ana'), null);
+  await ana.auth.onForeground();
+
+  // eliminar
+  assert.equal((await admin.auth.removeWorker('ana')).ok, true);
+  assert.equal(ana.auth.state.kind, 'logged-out');
+  assert.equal(ana.backend.canRead(), false);
+});
+
+test('trabajadores con usuario: solo el administrador los administra', async () => {
+  const cloud = newCloud();
+  const admin = await setupCloud(cloud);
+  await admin.auth.addWorker({ name: 'Ana', username: 'ana', password: 'ana-clave1' });
+  const ana = phone(cloud);
+  await ana.auth.initialize();
+  await ana.auth.login('ana-clave1', 'ana');
+  assert.equal((await ana.auth.addWorker({ name: 'X', username: 'xyz', password: 'xyz-clave' })).ok, false);
+  assert.equal((await ana.auth.changeNamedWorkerPassword('ana', 'otra-clave')).ok, false);
+  assert.equal((await ana.auth.removeWorker('ana')).ok, false);
+  await assert.rejects(() => ana.backend.saveWorker('xyz', { name: 'X', active: true }, 't')); // ni directo en la nube
+  assert.equal(cloud.privateWorkers.xyz, undefined);
+});

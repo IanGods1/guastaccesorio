@@ -14,18 +14,20 @@ export function LoadingScreen() {
   return { el: shell(h('div', { class: 'spinner', 'aria-label': 'Cargando' })) };
 }
 
-/** Un solo campo de contraseña y el botón "Entrar". */
+/** Usuario (solo para trabajadores con usuario) + contraseña, y el botón "Entrar". */
 export function LoginScreen(app, message) {
   let password = '';
+  let username = '';
   let busy = false;
   let timer = null;
 
   const errorEl = h('p', { class: 'error-text center', role: 'alert' });
   const lockEl = h('p', { class: 'error-text center' });
   const enter = bigButton('Entrar', () => submit());
+  const userField = h('input', { class: 'input', placeholder: 'Usuario (si tienes uno)', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', autocomplete: 'username', 'aria-label': 'Usuario', oninput: (e) => (username = e.target.value), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), field.input.focus()) });
   const field = passwordField({
     label: 'Contraseña',
-    autofocus: true,
+    autofocus: false,
     onInput: (v) => {
       password = v;
       refresh();
@@ -50,7 +52,7 @@ export function LoginScreen(app, message) {
     busy = true;
     errorEl.textContent = '';
     refresh();
-    const error = await app.auth.login(password);
+    const error = await app.auth.login(password, username);
     busy = false;
     if (error) {
       errorEl.textContent = error;
@@ -65,6 +67,7 @@ export function LoginScreen(app, message) {
     el: shell(
       h('p', { class: 'center muted' }, 'Escribe tu contraseña para entrar'),
       message ? h('div', { class: 'banner' }, message) : null,
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Usuario'), userField, h('p', { class: 'small muted' }, 'Déjalo vacío si eres administrador o usas la contraseña general.')),
       field.el,
       errorEl,
       lockEl,

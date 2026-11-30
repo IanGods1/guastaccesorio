@@ -281,3 +281,32 @@ test('shop: el costo en letras de una venta solo admite letras (y el trabajador 
   await assert.rejects(() => w.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', costCode: 'ABCDEFGHIJKLM' })); // muy largo
   assert.equal(Object.keys(cloud.moves).length, 1);
 });
+
+test('shop: las ventas de un trabajador con usuario llevan su nombre y no se puede falsificar', async () => {
+  const { AuthManager } = await import('../src/auth.js');
+  class S { constructor() { this.m = new Map(); } getItem(k) { return this.m.get(k) ?? null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
+  const cloud = newCloud();
+  const adminB = new MemoryBackend(cloud);
+  const admin = new AuthManager(adminB, new S());
+  await admin.initialize();
+  await admin.setup('admin-secreta', 'trabajo-123');
+  await admin.addWorker({ name: 'Ana López', username: 'ana', password: 'ana-clave1' });
+  const wB = new MemoryBackend(cloud);
+  const wAuth = new AuthManager(wB, new S());
+  await wAuth.initialize();
+  assert.equal(await wAuth.login('ana-clave1', 'ana'), null);
+  const ws = new ShopStore(wB);
+  const product = { id: 'p', name: 'Case' };
+  await ws.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', worker: wAuth.workerInfo });
+  const sale = Object.values(cloud.moves)[0];
+  assert.equal(sale.worker, 'ana');
+  assert.equal(sale.workerName, 'Ana López');
+  // quien se hace pasar por otro trabajador es rechazado
+  await assert.rejects(() => ws.recordSale({ product, qty: 1, price: 70, caja: '1', day: '2026-11-30', by: 'worker', worker: { id: 'luis', name: 'Luis' } }));
+  await assert.rejects(() => ws.closeDay({ day: '2026-11-30', caja: '1', fondo: 1, sold: 1, count: 1, by: 'worker', worker: { id: 'luis', name: 'Luis' } }));
+  await ws.closeDay({ day: '2026-11-30', caja: '1', fondo: 100, sold: 70, count: 1, by: 'worker', worker: wAuth.workerInfo });
+  assert.equal(cloud.closings['2026-11-30_1'].workerName, 'Ana López');
+  // resumen por quién vendió
+  const { byWorker } = await import('../src/core/shop.js');
+  assert.deepEqual(byWorker(Object.values(cloud.moves)), [{ name: 'Ana López', qty: 1, total: 70 }]);
+});

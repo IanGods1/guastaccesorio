@@ -1,7 +1,7 @@
 // Historial de cuentas: las ventas de cualquier día (hoy, ayer…), con las dos cajas, su total y su fondo.
 // Todos pueden ver; solo el administrador puede borrar una venta o reabrir una cuenta guardada.
 import { h, clear, icon, appBar, bigButton, emptyState, toast, confirmDialog } from './dom.js';
-import { money, dayString, daySales, byProduct, dayOverview, profitOf, CAJAS, CAJA_NAMES } from '../core/shop.js';
+import { money, dayString, daySales, byProduct, byWorker, dayOverview, profitOf, CAJAS, CAJA_NAMES } from '../core/shop.js';
 
 const fmtDay = (day) => new Date(day + 'T12:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const fmtTime = (at) => new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
@@ -66,13 +66,13 @@ export function HistoryScreen(app, query = {}) {
                 'div',
                 { class: 'card' },
                 h('div', { class: 'both-head' }, h('div', null, h('b', null, `Caja ${c.caja}`), h('span', { class: 'muted small' }, ` · ${CAJA_NAMES[c.caja]}`)), h('div', { class: 'both-total' }, money(c.total))),
-                h('div', { class: 'small muted both-sub' }, c.closed ? `Cuenta guardada ✓ · fondo ${money(c.fondo)} · ${fmtTime(c.closing.at)}` : 'Sin guardar'),
+                h('div', { class: 'small muted both-sub' }, c.closed ? `Cuenta guardada ✓ · fondo ${money(c.fondo)} · ${fmtTime(c.closing.at)}${c.closing.workerName ? ` · por ${c.closing.workerName}` : ''}` : 'Sin guardar'),
                 sales.length
                   ? sales.map((s) =>
                       h(
                         'div',
                         { class: 'list-item compact' },
-                        h('div', { class: 'grow' }, `${s.qty} × ${s.productName}`, h('span', { class: 'muted small' }, `  ${money(s.price)} c/u · ${fmtTime(s.at)}`)),
+                        h('div', { class: 'grow' }, `${s.qty} × ${s.productName}`, h('span', { class: 'muted small' }, `  ${money(s.price)} c/u${s.costCode ? ` · costo ${s.costCode}` : ''} · ${fmtTime(s.at)}${s.workerName ? ` · ${s.workerName}` : ''}`)),
                         h('b', null, money(s.qty * s.price)),
                         isAdmin ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar venta', style: { color: 'var(--error)' }, onclick: () => removeSale(s) }, icon('delete')) : null,
                       ),
@@ -83,6 +83,8 @@ export function HistoryScreen(app, query = {}) {
             }),
             all.length
               ? [
+                  h('div', { class: 'section-title' }, 'Por quién vendió'),
+                  h('div', { class: 'card' }, byWorker(all).map((w) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, w.name), h('span', { class: 'muted' }, `× ${w.qty}`), h('b', null, money(w.total))))),
                   h('div', { class: 'section-title' }, `Lo que se vendió (${plural(all.reduce((s, x) => s + x.qty, 0), 'artículo', 'artículos')})`),
                   h('div', { class: 'card' }, byProduct(all).map((p) => h('div', { class: 'list-item compact' }, h('div', { class: 'grow' }, p.name), h('span', { class: 'muted' }, `× ${p.qty}`), h('b', null, money(p.total))))),
                 ]

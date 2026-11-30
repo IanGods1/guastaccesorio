@@ -12,6 +12,7 @@ export class ShopStore {
     this.moves = {};
     this.closings = {};
     this.costs = {}; // solo el administrador la recibe: { productId: { cost } }
+    this.workers = {}; // idem: trabajadores con usuario { usuario: {name, active, version} }
     this.capitals = {}; // idem: categorías por capital { id: {category, initial, since, pct} }
     this.purchases = {}; // idem: compras { id: {category, amount, day, ...} }
     this.loaded = { products: false, moves: false, closings: false };
@@ -41,6 +42,11 @@ export class ShopStore {
   setMoves(docs) {
     this.moves = docs;
     this.loaded.moves = true;
+    this.emit();
+  }
+
+  setWorkers(docs) {
+    this.workers = docs;
     this.emit();
   }
 
@@ -77,6 +83,7 @@ export class ShopStore {
     this.costs = {};
     this.capitals = {};
     this.purchases = {};
+    this.workers = {};
     this.loaded = { products: false, moves: false, closings: false };
     this.emit();
   }

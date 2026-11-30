@@ -30,6 +30,12 @@ La web tiene un diseño nuevo: buscador grande con degradado, accesos en mosaico
 
 ---
 
+## Trabajadores con usuario y contraseña
+
+**Publica otra vez `firestore.rules`** (agrega `workers` y `private_workers`, y deja que las ventas lleven el nombre).
+
+En **Configuración → Trabajadores con usuario y contraseña** (o el botón *Trabajadores* del inicio) el administrador agrega a cada trabajador con su **nombre, usuario y contraseña** (la contraseña la ve al crearla para pasársela). El trabajador entra escribiendo su **usuario** y su contraseña en la pantalla de acceso; quien no tiene usuario sigue entrando con la contraseña general (campo Usuario vacío), igual que el administrador. Sus **ventas y cierres de caja llevan su nombre**, y el Historial y Capital muestran lo vendido **por trabajador**. El administrador puede **cambiar su contraseña** (se cierra su sesión), **desactivarlo** o **eliminarlo** (pierde el acceso al instante) y sus ventas anotadas se conservan. La contraseña de cada uno se guarda como clave derivada (PBKDF2), igual que la general; no se puede mandar una venta con el nombre de otro trabajador (lo impiden las reglas). Prueba: `npm run build:test && NODE_PATH=$(npm root -g) node e2e/workers.cjs`.
+
 ## Ventas del día, inventario y cierre de caja
 
 **Antes de usarlo, publica las reglas nuevas** (una sola vez): copia todo el archivo `firestore.rules` en Firebase → Firestore Database → Reglas → Publicar. Sin eso las ventas no se guardan.

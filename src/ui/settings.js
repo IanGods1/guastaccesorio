@@ -81,9 +81,13 @@ export function SettingsScreen(app) {
       h(
         'main',
         { class: 'content' },
+        h('div', { class: 'section-title big' }, 'Trabajadores'),
+        bigButton('Trabajadores con usuario y contraseña', () => app.router.go('/workers'), { icon: 'edit' }),
+        h('p', { class: 'muted small' }, 'Agrega a cada trabajador con su usuario y su contraseña. Sus ventas llevan su nombre y puedes desactivarlo cuando quieras.'),
+
         h('div', { class: 'section-title big' }, 'Contraseñas'),
-        bigButton('Cambiar contraseña de trabajador', changeWorker, { icon: 'lock' }),
-        h('p', { class: 'muted small' }, 'Úsalo cuando un trabajador deja de trabajar contigo: todos los trabajadores tendrán que escribir la nueva contraseña.'),
+        bigButton('Cambiar la contraseña general de trabajadores', changeWorker, { icon: 'lock' }),
+        h('p', { class: 'muted small' }, 'Es la contraseña que usan los trabajadores sin usuario propio. Si la cambias, ellos tendrán que escribir la nueva. No afecta a los trabajadores con usuario.'),
         bigButton('Cambiar mi contraseña de administrador', changeAdmin, { icon: 'lock', outline: true }),
 
         h('div', { class: 'section-title big' }, 'Datos en la nube'),

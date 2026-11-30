@@ -22,10 +22,23 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/private/worker).data.token;
     }
 
+    function sessionData() {
+      return get(/databases/$(database)/documents/sessions/$(request.auth.uid)).data;
+    }
+
+    // Trabajador con usuario propio: su clave debe coincidir y su cuenta estar activa.
+    function namedWorkerOk(id, token) {
+      return get(/databases/$(database)/documents/private_workers/$(id)).data.token == token
+        && get(/databases/$(database)/documents/workers/$(id)).data.active == true;
+    }
+
+    // Sesión de trabajador válida: con la contraseña general, o con su usuario propio.
     function isWorker() {
       return request.auth != null
         && exists(/databases/$(database)/documents/sessions/$(request.auth.uid))
-        && get(/databases/$(database)/documents/sessions/$(request.auth.uid)).data.token == workerToken();
+        && (sessionData().get('worker', '') == ''
+              ? sessionData().token == workerToken()
+              : namedWorkerOk(sessionData().worker, sessionData().token));
     }
 
     // Configuración pública: indica si ya se crearon las contraseñas y la versión de la
@@ -45,9 +58,22 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['token'])
-        && request.resource.data.token == workerToken();
+        && request.resource.data.keys().hasOnly(['token', 'worker'])
+        && ('worker' in request.resource.data
+              ? namedWorkerOk(request.resource.data.worker, request.resource.data.token)
+              : request.resource.data.token == workerToken());
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+    }
+
+    // Trabajadores con usuario: el documento público trae lo necesario para entrar (nombre, sal, si está activo);
+    // la clave está en private_workers y solo la lee el administrador. No se puede listar, solo pedir uno por su usuario.
+    match /workers/{id} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+    match /private_workers/{id} {
+      allow read, write: if isAdmin();
     }
 
     // Datos de compatibilidad.
@@ -70,7 +96,9 @@ service cloud.firestore {
     // Movimientos: ventas (kind 'sale'), entradas ('in') y ajustes ('adjust').
     function validSale() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['productId', 'productName', 'kind', 'qty', 'price', 'caja', 'day', 'by', 'at', 'costCode'])
+      return d.keys().hasOnly(['productId', 'productName', 'kind', 'qty', 'price', 'caja', 'day', 'by', 'at', 'costCode', 'worker', 'workerName'])
+        && (!('worker' in d) || d.worker == sessionData().get('worker', ''))
+        && (!('workerName' in d) || (d.workerName is string && d.workerName.size() <= 40))
         && (!('costCode' in d) || (d.costCode is string && d.costCode.matches('^[A-Za-z.]{1,12}$')))
         && d.kind == 'sale' && d.by == 'worker'
         && d.qty is int && d.qty > 0 && d.qty <= 1000
@@ -89,7 +117,9 @@ service cloud.firestore {
     // Cierre del día de una caja: el id es "AAAA-MM-DD_caja".
     function validClosing(id) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['day', 'caja', 'fondo', 'sold', 'count', 'by', 'at'])
+      return d.keys().hasOnly(['day', 'caja', 'fondo', 'sold', 'count', 'by', 'at', 'worker', 'workerName'])
+        && (!('worker' in d) || d.worker == sessionData().get('worker', ''))
+        && (!('workerName' in d) || (d.workerName is string && d.workerName.size() <= 40))
         && d.by == 'worker' && d.caja in ['1', '2']
         && id == d.day + '_' + d.caja
         && (d.fondo is int || d.fondo is float) && d.fondo >= 0;
