@@ -44,7 +44,7 @@ export function CountScreen(app) {
 
   // --- Campos (sin las palabras "nombre"/"código": el iPhone las confunde con contactos o códigos de verificación)
   const name = h('input', { class: 'input', placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', oninput: () => renderSuggest(), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
-  const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '1', 'aria-label': 'Cuántos hay', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
+  const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '0', 'aria-label': 'Cuántos hay', onfocus: (e) => e.target.select(), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
   const cost = h('input', { class: 'input', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Costo', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), add()) });
   const waNumber = h('input', { class: 'input', type: 'tel', inputmode: 'tel', placeholder: 'WhatsApp (opcional)', value: app.storage.getItem('gc_wa_number') ?? '', 'aria-label': 'Número de WhatsApp' });
   const suggestHost = h('div', { class: 'stack' });
@@ -79,7 +79,7 @@ export function CountScreen(app) {
     save();
     toast(`${count.extras[extraKey(n)].name}: ${count.items[extraKey(n)]} en la lista`);
     name.value = '';
-    qty.value = '1';
+    qty.value = '0';
     cost.value = '';
     renderSuggest();
     renderList();
