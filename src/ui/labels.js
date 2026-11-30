@@ -1,4 +1,5 @@
 // Etiquetas con código de barras: se ven y se comparten como imagen (por ejemplo a Labelife para imprimirlas).
+import { saveFile, shareFileNative } from './native.js';
 import { h, clear, icon, appBar, bigButton, emptyState, toast } from './dom.js';
 import { money } from '../core/shop.js';
 import { normalize } from '../core/text.js';
@@ -14,6 +15,7 @@ export function LabelsScreen(app) {
 
   async function share(p) {
     const file = await labelFile({ name: p.name, price: p.price, code: p.barcode, size });
+    if (await shareFileNative(file, file.name)) return; // app de Android: menú de compartir (Labelife, WhatsApp…)
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: p.name });
@@ -22,10 +24,7 @@ export function LabelsScreen(app) {
         if (e?.name === 'AbortError') return;
       }
     }
-    const a = h('a', { href: URL.createObjectURL(file), download: file.name });
-    document.body.append(a);
-    a.click();
-    a.remove();
+    await saveFile(file, file.name);
     toast('Etiqueta guardada como imagen');
   }
 

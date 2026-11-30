@@ -1,4 +1,5 @@
 // Administrar datos: grupos de compatibilidad, importar y exportar.
+import { saveFile } from './native.js';
 import { h, clear, icon, appBar, bigButton, emptyState, openDialog, confirmDialog, toast } from './dom.js';
 import { deleteGroup, importRows, exportTable } from '../core/data.js';
 import { parseCsv, writeCsv } from '../core/csv.js';
@@ -137,12 +138,7 @@ export function AdminScreen(app) {
     const stamp = new Date().toISOString().slice(0, 10);
     const save = (bytesOrText, mime, ext) => {
       const blob = new Blob([bytesOrText], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = h('a', { href: url, download: `guastaccesorio_respaldo_${stamp}.${ext}` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      saveFile(blob, `guastaccesorio_respaldo_${stamp}.${ext}`);
       const n = exportTable(app.store.data).length - 1;
       toast(`Respaldo listo (${n} filas)`);
     };
