@@ -170,7 +170,7 @@ test('count: una línea por cada cantidad agregada y se corrige solo una', async
   c = addItem(c, { name: 'Case', cost: 5, qty: 5, at: 3000 });
   const lines = countLines(c);
   assert.deepEqual(lines.map((l) => [l.q, l.cost, l.sub]), [[5, 5, 25], [5, 30, 150], [9, 29, 261]]); // la más reciente primero
-  c = editLine(c, 'case', lines[1].index, { q: 4 });
+  c = editLine(c, lines[1].id, lines[1].index, { q: 4 });
   assert.deepEqual(countLines(c).map((l) => [l.q, l.cost]), [[5, 5], [4, 30], [9, 29]]);
-  assert.equal(c.items.case ?? c.items[Object.keys(c.items)[0]], 18);
+  assert.equal(c.items[lines[1].id], 18);
 });
