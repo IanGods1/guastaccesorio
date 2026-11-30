@@ -148,6 +148,17 @@ async function setup(page, url) {
   await text('Tu lista (3 productos · 17 unidades').waitFor();
   await text('Sigues con tu inventario').waitFor();
   log('el conteo queda guardado en el teléfono');
+  // Aunque se pierda la copia de localStorage (cierre brusco de la app), la segunda copia (IndexedDB) lo recupera
+  await page.evaluate(() => {
+    localStorage.removeItem('gc_count_v1');
+    localStorage.removeItem('gc_count_v1_bak');
+    const orig = Storage.prototype.setItem; // simula que la copia de localStorage no alcanzó a escribirse
+    Storage.prototype.setItem = function (k, v) { return String(k).startsWith('gc_count') ? undefined : orig.call(this, k, v); };
+  });
+  await page.reload();
+  await text('Tu lista (3 productos · 17 unidades').waitFor();
+  await text('Se recuperó tu inventario guardado').waitFor();
+  log('si se pierde la copia principal, el inventario se recupera de la copia duradera (IndexedDB)');
   await btn('Empezar de cero').click();
   await btn('Borrar', { exact: true }).click();
   await text('Tu lista está vacía').waitFor();

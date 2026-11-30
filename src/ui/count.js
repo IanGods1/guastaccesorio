@@ -6,6 +6,7 @@ import { money, parseMoney, searchProducts } from '../core/shop.js';
 import { normalizeCode } from '../core/barcode.js';
 import { hhmm, emptyCount, addItem, editItem, setCount, removeFromCount, extraKey, migrateLegacy, countRows, countTotals, whatsappText, whatsappUrl, normalizePhone } from '../core/count.js';
 import { openScanner, scanButton } from './scanner.js';
+import { durableGet, durableSet } from './durable.js';
 
 const KEY = 'gc_count_v1';
 const DEFAULT_PRODUCT = 'Case'; // casi todo lo que se cuenta son cases: sale escrito y, si se deja vacío, se usa
@@ -25,13 +26,26 @@ export function CountScreen(app) {
   };
   let count = parse(app.storage.getItem(KEY)) ?? parse(app.storage.getItem(KEY + '_bak')) ?? emptyCount(); // la copia, por si el archivo principal se dañó
   const save = () => {
+    count = { ...count, updatedAt: Date.now() };
     const json = JSON.stringify(count);
     app.storage.setItem(KEY + '_bak', app.storage.getItem(KEY) ?? json);
     app.storage.setItem(KEY, json);
+    durableSet(KEY, { json, at: count.updatedAt }); // segunda copia, que no se pierde aunque se cierre la app de golpe
   };
   window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => document.hidden && save());
   navigator.storage?.persist?.().catch(() => {}); // pide al navegador que no lo borre
   const resumed = Object.keys(count.items).length;
+  // Si la segunda copia (IndexedDB) es más reciente que la de localStorage, se usa esa.
+  durableGet(KEY).then((rec) => {
+    const c = rec ? parse(rec.json) : null;
+    if (c && (c.updatedAt ?? 0) > (count.updatedAt ?? 0)) {
+      count = c;
+      app.storage.setItem(KEY, rec.json);
+      state.phase === 'count' ? renderList() : renderResult();
+      toast('Se recuperó tu inventario guardado', 4000);
+    }
+  });
   const state = { phase: 'count' };
 
   const costOf = (p) => (isAdmin ? shop.costOf(p.id) : 0);
