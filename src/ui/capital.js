@@ -97,6 +97,7 @@ export function CapitalScreen(app) {
       h('div', { class: 'small muted' }, `Capital de hoy ${money(c.initial)} (desde ${c.since}) + capital subido ${money(c.purchases)} − costo de lo vendido ${money(c.cogs)}`),
       h('div', { class: 'section-title' }, `Lo que se vendió en ${fmtMonth(month)}`),
       h('div', { class: 'ov-total' }, h('span', null, `Capital vendido (${plural(c.month.sales, 'pieza', 'piezas')})`), h('b', null, money(c.month.cogs))),
+      c.sold.qty ? h('div', { class: 'ov-total' }, h('span', null, `Vendido desde siempre (${plural(c.sold.qty, 'pieza', 'piezas')})`), h('b', null, `${money(c.sold.income)} · costo ${money(c.sold.cogs)}`)) : null,
       h('div', { class: 'ov-total' }, h('span', null, 'Dinero que entró'), h('b', null, money(c.month.income))),
       h('div', { class: 'ov-total' }, h('span', null, 'Ganancia'), h('b', null, money(c.month.profit))),
       c.month.purchases ? h('div', { class: 'ov-total' }, h('span', null, 'Capital subido este mes'), h('b', null, money(c.month.purchases))) : null,

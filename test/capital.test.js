@@ -71,3 +71,24 @@ test('capital: costo promedio al comprar, ids y meses', () => {
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(monthOf('2026-11-24'), '2026-11');
 });
+
+test('capital: el Case rápido siempre cuenta en Case, aunque no se haya puesto capital, y se lleva lo vendido desde siempre', async () => {
+  const { capitalReport } = await import('../src/core/capital.js');
+  const sale = (day, qty, price, costCode) => ({ kind: 'sale', productId: 'libre:case', productName: 'Case', qty, price, caja: '1', day, by: 'worker', at: 1, costCode });
+  const r = capitalReport({
+    products: {},
+    moves: { a: sale('2026-10-01', 2, 30, 'UI'), b: sale('2026-12-02', 1, 40, 'UI') },
+    costOf: () => 0,
+    capitals: { case: { category: 'Case', initial: 1000, since: '2026-11-01' } },
+    purchases: {},
+    month: '2026-12',
+  });
+  const c = r.categories.find((x) => x.category === 'Case');
+  assert.ok(c);
+  assert.equal(c.sold.qty, 3); // todo lo vendido, aunque sea de antes del capital
+  assert.equal(c.sold.income, 100);
+  assert.equal(c.sold.cogs, 45); // UI = 15 c/u
+  assert.equal(c.capital, 985); // 1000 − 15 (solo lo vendido desde 2026-11-01)
+  const none = capitalReport({ products: {}, moves: { b: sale('2026-12-02', 1, 40, 'UI') }, costOf: () => 0, capitals: {}, purchases: {}, month: '2026-12' });
+  assert.equal(none.categories.find((x) => x.category === 'Case').capital, -15); // sin capital puesto: empieza en 0 y resta
+});

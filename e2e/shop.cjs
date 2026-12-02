@@ -114,7 +114,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   log('el trabajador elige su caja la primera vez y queda fija en ese teléfono');
   const searchBox = page.getByLabel('Buscar producto');
   await searchBox.fill('zzz');
-  await text('No hay productos con "zzz"').waitFor();
+  await btn('Vender sin registrar').waitFor(); // sin resultados: se puede vender igual, sin registrarlo
   await searchBox.fill('50'); // por precio
   await page.locator('.results').getByText('Cargador', { exact: true }).waitFor();
   await searchBox.fill('120');
@@ -158,6 +158,29 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await btn('Cancelar').click();
   log('avisa si se quiere vender más de lo que hay');
 
+  // Venta de algo SIN registrar (solo en la venta del día) y venta rápida de Case (con costo en letras, para el capital)
+  await page.getByLabel('Buscar producto').fill('Funda rara');
+  await btn('Vender sin registrar').click();
+  await text('Sin registrar · solo se ve en la venta del día').waitFor();
+  await page.getByLabel('Precio de cada uno').fill('15');
+  await btn('Anotar venta').click();
+  await text('1 × Funda rara a Q15.00 = Q15.00').waitFor();
+  await btn('Sí, anotar').click();
+  await text('1 × Funda rara', { exact: true }).waitFor();
+  await btn('Vender Case').click();
+  await page.getByLabel('Precio de cada uno').fill('30');
+  await btn('Anotar venta').click();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.dialog').count(), 0); // sin el costo en letras no pide confirmar: el Case siempre lleva el costo
+  await page.getByLabel('Costo en letras').fill('UI');
+  await btn('Anotar venta').click();
+  await text('1 × Case a Q30.00 = Q30.00').waitFor();
+  await btn('Sí, anotar').click();
+  await text('1 × Case', { exact: true }).waitFor();
+  const extra = Object.values((await cloud()).moves).filter((m) => m.kind === 'sale' && m.productId.startsWith('libre:'));
+  assert.deepEqual(extra.map((m) => [m.productId, m.productName, m.costCode ?? null]).sort(), [['libre:case', 'Case', 'UI'], ['libre:funda-rara', 'Funda rara', null]]);
+  log('si el producto no está registrado se vende igual (solo en la venta del día) y "Case" se vende rápido con su costo en letras');
+
   // Cierre del día con fondo
   await btn('Guardar la cuenta de la Caja 1').click();
   await page.getByLabel('Fondo que dejas en la caja').fill('abc');
@@ -170,7 +193,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   assert.equal(await btn('Reabrir esta cuenta (quedar libre otra vez)').count(), 0);
   await shot('3-cerrada');
   const closing = Object.values((await cloud()).closings)[0];
-  assert.deepEqual([closing.caja, closing.fondo, closing.sold, closing.by], ['1', 300, 210, 'worker']);
+  assert.deepEqual([closing.caja, closing.fondo, closing.sold, closing.by], ['1', 300, 255, 'worker']);
   log('cierra el día con el fondo y la caja queda bloqueada');
 
   // Este teléfono no puede vender en la Caja 2; solo el administrador cambia la caja del teléfono
@@ -253,7 +276,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await text('¿Qué modelo buscas?').waitFor();
   await btn('Ventas del día').click();
   await text('Total vendido').waitFor();
-  await text('Q260.00').first().waitFor();
+  await text('Q305.00').first().waitFor();
   await text('Lo que se vendió (las dos cajas)').waitFor();
   await text('Ganancia aproximada').waitFor(); // el administrador ve su ganancia (venta − costo)
   await page.goto(url + '#/prices');
@@ -271,7 +294,7 @@ const log = (m) => console.log(`  ✓ ${m}`);
   await page.locator('[aria-label="Borrar venta"]').first().click();
   await btn('Borrar', { exact: true }).click();
   await page.waitForTimeout(300);
-  assert.equal(Object.values((await cloud()).moves).filter((m) => m.kind === 'sale').length, 2);
+  assert.equal(Object.values((await cloud()).moves).filter((m) => m.kind === 'sale').length, 4);
   log('el administrador puede borrar una venta y reabrir una cuenta (queda libre otra vez) desde el Historial');
 
   assert.deepEqual(errs, [], errs.join('\n'));

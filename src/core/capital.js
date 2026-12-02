@@ -6,7 +6,7 @@
 //    cuenta "sin costo" y se avisa).
 //  · POR PRODUCTOS (todas las demás): capital = existencias × costo de cada producto (sale solo).
 // Lógica pura. Solo el administrador usa esto (los costos son solo suyos).
-import { CATEGORIES, NO_CATEGORY, sellerOf } from './shop.js';
+import { CATEGORIES, NO_CATEGORY, sellerOf, CASE_ID } from './shop.js';
 import { decodeCost } from './costcode.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -47,7 +47,7 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
       const cap = capitals[capitalId(category)];
       cats.set(category, {
         category, pool: !!cap, initial: cap?.initial ?? 0, since: cap?.since ?? '0000-00-00', pct: cap?.pct ?? 0,
-        purchases: 0, cogs: 0, income: 0, stockValue: 0, products: 0,
+        purchases: 0, cogs: 0, income: 0, stockValue: 0, products: 0, all: { qty: 0, income: 0, cogs: 0 },
         month: { income: 0, cogs: 0, purchases: 0, unknown: 0, sales: 0 }, unknownProducts: new Set(), byCode: new Map(), byCaja: {}, byWorker: new Map(),
       });
     }
@@ -65,12 +65,13 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
   for (const m of Object.values(moves)) {
     if (m.kind !== 'sale') continue;
     const p = products[m.productId];
-    const c = get(p?.category || NO_CATEGORY);
+    const c = get(p?.category || (m.productId === CASE_ID ? 'Case' : NO_CATEGORY)); // el Case rápido siempre cuenta en el capital de Case
     const coded = m.costCode ? decodeCost(m.costCode) : null;
     const unit = coded || costOf(m.productId) || (c.pool && c.pct ? (m.price * c.pct) / 100 : 0);
     const cogs = unit * m.qty;
     const income = m.price * m.qty;
     if (m.day >= c.since) (c.cogs += cogs, (c.income += income));
+    (c.all.qty += m.qty, (c.all.income += income), (c.all.cogs += cogs)); // todo lo vendido desde siempre
     if (monthOf(m.day) === month) {
       c.month.income += income;
       c.month.cogs += cogs;
@@ -102,7 +103,8 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
 
   const list = [...cats.values()].map((c) => ({
     category: c.category,
-    mode: c.pool ? 'pool' : 'items',
+    mode: c.pool || c.category === 'Case' ? 'pool' : 'items', // Case siempre va por capital
+    sold: { qty: c.all.qty, income: round2(c.all.income), cogs: round2(c.all.cogs) },
     initial: round2(c.initial),
     since: c.since,
     pct: c.pct,
@@ -111,7 +113,7 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
     income: round2(c.income),
     stockValue: round2(c.stockValue),
     products: c.products,
-    capital: round2(c.pool ? c.initial + c.purchases - c.cogs : c.stockValue),
+    capital: round2(c.pool || c.category === 'Case' ? c.initial + c.purchases - c.cogs : c.stockValue),
     month: { income: round2(c.month.income), cogs: round2(c.month.cogs), profit: round2(c.month.income - c.month.cogs), purchases: round2(c.month.purchases), sales: c.month.sales, unknown: c.month.unknown },
     unknownProducts: [...c.unknownProducts],
     byCode: [...c.byCode.values()].map((x) => ({ ...x, cost: round2(x.cost), income: round2(x.income) })).sort((a, b) => b.cost - a.cost),

@@ -102,6 +102,16 @@ export function dayString(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** Id del producto Case rápido (siempre se llama "Case"; lleva el costo en letras y cuenta en el capital de Case). */
+export const CASE_ID = 'libre:case';
+/** Producto sin registrar: solo se ve en la venta del día, no toca el inventario. */
+export function freeProduct(name) {
+  const clean = String(name).replace(/\s+/g, ' ').trim().slice(0, 60);
+  const slug = clean.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'producto';
+  return { id: `libre:${slug}`, name: clean, price: 0, category: '', cajas: ['1', '2'], give: 0, costCode: '', pool: false, barcode: '', free: true };
+}
+export const caseProduct = () => ({ id: CASE_ID, name: 'Case', price: 0, category: 'Case', cajas: ['1', '2'], give: 0, costCode: '', pool: true, barcode: '', free: true });
+
 export const closingId = (day, caja) => `${day}_${caja}`;
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

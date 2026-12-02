@@ -160,3 +160,8 @@ test/        Pruebas automáticas · e2e/ prueba completa en navegador · build.
 ```
 
 La app Android está en el repositorio `my-proyect` (rama `claude/casematch-android-app-2a4r13`).
+
+## Ventas: productos sin registrar y Case rápido
+
+- **Sin registrar:** si en el buscador de *Ventas del día* no sale ningún producto, aparece el botón **Vender "texto" sin registrarlo**. La venta se anota con ese nombre y su precio, aparece en la venta del día y en el Historial, y **no cambia el inventario**.
+- **Case (lleva tu capital):** botón fijo arriba del buscador. El nombre siempre es **Case**; se escribe el precio y el **costo en letras** de la pieza. Esa venta cuenta **siempre** en el capital de Case (aunque todavía no hayas puesto capital: empieza en 0 y va restando; con *Subir capital* / *Cambiar capital* en Capital se ajusta). Se guarda en la nube como cualquier venta, así que en **Capital → Case** se ve el capital y **lo vendido desde siempre** (piezas, dinero que entró y costo), además del mes. No requiere cambiar las reglas de Firebase.

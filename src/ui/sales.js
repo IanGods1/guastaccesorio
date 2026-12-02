@@ -4,7 +4,7 @@ import { h, clear, icon, appBar, bigButton, choiceRow, emptyState, openDialog, t
 import { normalizeCode } from '../core/barcode.js';
 import { openScanner, scanButton } from './scanner.js';
 import { decodeCost } from '../core/costcode.js';
-import { profitOf, money, parseMoney, parseQty, dayString, stockMap, daySales, byProduct, dayOverview, searchProducts, CAJAS, CAJA_NAMES, NO_CATEGORY } from '../core/shop.js';
+import { profitOf, money, parseMoney, parseQty, dayString, stockMap, daySales, byProduct, dayOverview, searchProducts, CAJAS, CAJA_NAMES, NO_CATEGORY, freeProduct, caseProduct } from '../core/shop.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const fmtDay = (day) => new Date(day + 'T12:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -75,9 +75,15 @@ export function SalesScreen(app) {
   const pickerHost = h('div', { class: 'stack' });
   const codeHost = h('div');
 
+  /** El producto elegido: de la tienda, o uno "libre" (Case rápido o sin registrar). */
+  const current = () => (state.free && state.free.id === state.productId ? state.free : shop.products[state.productId]);
+  function chooseFree(p) {
+    state.free = p;
+    choose(p);
+  }
   function choose(p) {
     state.productId = p.id;
-    price.value = String(p.price);
+    price.value = p.price ? String(p.price) : '';
     qty.value = '1';
     search.value = '';
     renderPicker();
@@ -95,9 +101,10 @@ export function SalesScreen(app) {
 
   function renderPicker() {
     const stocks = stockMap(shop.moves);
-    const chosen = shop.products[state.productId];
+    const chosen = current();
     clear(codeHost, chosen?.pool ? h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Costo en letras (lo trae la pieza)'), costCode) : null);
     if (state.productId && !chosen) state.productId = '';
+    if (!chosen) state.free = null;
     const q = search.value.trim();
     const found = searchProducts(shop.productList(), q).slice(0, 12);
     clear(
@@ -106,7 +113,7 @@ export function SalesScreen(app) {
         ? h(
             'div',
             { class: 'picked' },
-            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, chosen.name), h('div', { class: 'li-sub' }, `${chosen.category || NO_CATEGORY} · ${money(chosen.price)}${chosen.give ? ` · para dar ${money(chosen.give)}` : ''}${chosen.costCode ? ` · costo ${chosen.costCode}` : ''} ${chosen.pool ? '' : `· quedan ${stocks[chosen.id] ?? 0}`}`)),
+            h('div', { class: 'grow' }, h('div', { class: 'li-title' }, chosen.name), h('div', { class: 'li-sub' }, chosen.free ? (chosen.pool ? 'Case · cuenta en tu capital' : 'Sin registrar · solo se ve en la venta del día, no cambia el inventario') : `${chosen.category || NO_CATEGORY} · ${money(chosen.price)}${chosen.give ? ` · para dar ${money(chosen.give)}` : ''}${chosen.costCode ? ` · costo ${chosen.costCode}` : ''} ${chosen.pool ? '' : `· quedan ${stocks[chosen.id] ?? 0}`}`)),
             h('button', { class: 'link-btn', type: 'button', onclick: () => ((state.productId = ''), (price.value = ''), renderPicker(), search.focus()) }, 'Cambiar'),
           )
         : null,
@@ -124,13 +131,15 @@ export function SalesScreen(app) {
                 ),
               ),
             )
-          : h('p', { class: 'muted small center' }, shop.productList().length ? `No hay productos con "${q}"` : 'Todavía no hay productos. El administrador los agrega en Inventario.')
+          : q
+            ? h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Vender sin registrar', onclick: () => chooseFree(freeProduct(q)) }, `Vender "${q}" sin registrarlo (no cambia el inventario)`)
+            : h('p', { class: 'muted small center' }, shop.productList().length ? '' : 'Todavía no hay productos. El administrador los agrega en Inventario.')
         : null,
     );
   }
 
   async function sell() {
-    const product = shop.products[state.productId];
+    const product = current();
     const q = parseQty(qty.value);
     const pr = parseMoney(price.value);
     if (!product) return toast('Elige el producto');
@@ -141,7 +150,7 @@ export function SalesScreen(app) {
       if (!code) return toast('Escribe el costo en letras que trae la pieza (ej. UI)');
       if (decodeCost(code) === null) return toast('Ese costo en letras no es válido. Usa solo las letras SUMEXICANO (ej. UI).', 5000);
     }
-    const left = stockOfProduct(product.id);
+    const left = product.free ? Infinity : stockOfProduct(product.id);
     const ok = await ask({
       title: '¿Anotar esta venta?',
       body: [
@@ -325,6 +334,7 @@ export function SalesScreen(app) {
             { class: 'card step' },
             h('div', { class: 'step-title' }, `Anotar una venta · Caja ${state.caja}`),
             h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Producto'), h('div', { class: 'search-row' }, search, scanButton(() => openScanner({ onCode: (c) => onEnter(c) })))),
+            h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Vender Case', onclick: () => (chooseFree(caseProduct()), requestAnimationFrame(() => costCode.focus())) }, 'Case (lleva tu capital)'),
             pickerHost,
             codeHost,
             h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Cantidad'), qty), h('label', { class: 'field grow' }, h('span', { class: 'field-label' }, 'Precio de cada uno (Q)'), price)),
