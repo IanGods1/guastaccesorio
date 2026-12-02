@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-27",
+ "updated": "2026-12-02",
  "source": "Wikidata y Wikipedia",
  "phones": [
   {
@@ -94,11 +94,6 @@
   },
   {
    "name": "Moto G (2026)",
-   "brand": "Motorola",
-   "year": 2026
-  },
-  {
-   "name": "Moto G06",
    "brand": "Motorola",
    "year": 2026
   },
@@ -290,6 +285,11 @@
   {
    "name": "iPhone 17 Pro",
    "brand": "Apple",
+   "year": 2025
+  },
+  {
+   "name": "Moto G06",
+   "brand": "Motorola",
    "year": 2025
   },
   {
