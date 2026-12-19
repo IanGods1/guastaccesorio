@@ -101,16 +101,17 @@ const log = (m) => console.log(`  ✓ ${m}`);
   assert.deepEqual(coded, [[3, 40, 'MI'], [5, 70, 'UI']]);
   log('al vender un Case se escribe el costo en letras (UI) y el precio al que se vendió; queda guardado con la venta');
 
-  // El capital baja por el costo (5 × Q15 + 3 × Q25 = Q150), no por lo cobrado
+  // Vender NO baja el capital: sigue en 23,000, y el historial muestra lo que se subió con fecha y hora
   await page.goto(url + '#/capital');
-  await page.locator('.card', { hasText: 'Protectores' }).getByText('Q22,850.00').first().waitFor();
-  await text('Q470.00').first().waitFor(); // dinero que entró: 350 + 120
-  await text('Q320.00').first().waitFor(); // ganancia: 470 − 150
-  await text('UI').first().waitFor();
-  await page.locator('.list-item', { hasText: 'UI' }).getByText('costo Q75.00').waitFor();
-  await page.locator('.list-item', { hasText: 'MI' }).getByText('costo Q75.00').waitFor();
+  const prot = page.locator('.card', { hasText: 'Protectores' }).last();
+  await prot.getByText('Q23,000.00').first().waitFor();
+  assert.equal(await text('Capital vendido').count(), 0);
+  assert.equal(await text('Ganancia').count(), 0);
+  await text('Historial del capital subido (1)').waitFor();
+  const row = await page.locator('.list-item', { hasText: '+ Q3,000.00' }).innerText();
+  assert.match(row, /\d{1,2}:\d\d/); // fecha y hora de cuando se subió
   await shot('1-capital');
-  log('el capital queda en 22,850 (23,000 − 150 de costo); se ve lo vendido por costo en letras, el dinero que entró y la ganancia');
+  log('vender no baja el capital (sigue en 23,000); el historial muestra lo que se subió con su fecha y hora');
 
   // El trabajador vende un Case con su costo en letras y no ve Capital
   await page.evaluate(() => { const c = localStorage.getItem('mem_cloud_v1'); localStorage.clear(); localStorage.setItem('mem_cloud_v1', c); });

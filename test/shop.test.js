@@ -251,7 +251,7 @@ test('shop: capital por categoría y compras de mercadería (solo administrador)
   const stocks = stockMap(a.moves);
   const rep = capitalReport({ products: a.products, moves: a.moves, costOf: (id) => a.costOf(id), stocks, capitals: a.capitals, purchases: a.purchases, month: dayString().slice(0, 7) });
   const p = rep.categories.find((c) => c.category === 'Protectores');
-  assert.equal(p.capital, 20000 + 700 - 700); // vendió 100 × costo 7 = 700 (el producto sí tiene costo)
+  assert.equal(p.capital, 20000 + 700); // vender no baja el capital
   assert.equal(p.month.income, 2000);
   assert.equal(rep.categories.some((c) => c.category === 'Cargadores'), false); // lo de por productos no entra aquí
 

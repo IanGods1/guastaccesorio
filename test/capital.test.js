@@ -6,15 +6,15 @@ const products = { p1: { name: 'Protector 9D', category: 'Protectores' }, p2: { 
 const sale = (productId, productName, qty, price, day) => ({ kind: 'sale', productId, productName, qty, price, day });
 const POOL = { protectores: { category: 'Protectores', initial: 20000, since: '2026-11-01', mode: 'pool' } };
 
-test('capital: el ejemplo de los protectores (capital 20,000 + compra 700 − costo de lo vendido 3,000)', () => {
+test('capital: el ejemplo de los protectores (capital 20,000 + compra 700; las ventas ya no lo bajan)', () => {
   const costs = { p1: 10, p2: 5 };
   const moves = { a: sale('p1', 'Protector 9D', 200, 20, '2026-11-05'), b: sale('p2', 'Protector normal', 200, 15, '2026-11-12') }; // vendido 7000, costo 3000
   const r = capitalReport({ products, moves, costOf: (id) => costs[id] ?? 0, capitals: POOL, purchases: { x: { category: 'Protectores', amount: 700, day: '2026-11-20' } }, month: '2026-11' });
   const p = r.categories.find((c) => c.category === 'Protectores');
   assert.equal(p.mode, 'pool');
-  assert.equal(p.capital, 17700);
+  assert.equal(p.capital, 20700);
   assert.deepEqual(p.month, { income: 7000, cogs: 3000, profit: 4000, purchases: 700, sales: 400, unknown: 0 });
-  assert.equal(r.totals.capital, 17700);
+  assert.equal(r.totals.capital, 20700);
 });
 
 test('capital: el costo sale del código en letras que pone quien vende (5 de UI y 3 de otro)', () => {
@@ -27,7 +27,7 @@ test('capital: el costo sale del código en letras que pone quien vende (5 de UI
   const r = capitalReport({ products, moves, costOf: () => 0, capitals: POOL, purchases: { x: { category: 'Protectores', amount: 3000, day: '2026-11-10' } }, month: '2026-11' });
   const p = r.categories[0];
   assert.equal(p.month.cogs, 5 * 15 + 3 * 25 + 2 * 70); // 75 + 75 + 140 = 290
-  assert.equal(p.capital, 20000 + 3000 - 290);
+  assert.equal(p.capital, 20000 + 3000); // lo vendido no baja el capital
   assert.equal(p.month.income, 5 * 70 + 3 * 40 + 2 * 60);
   assert.deepEqual(p.byCode.map((x) => [x.code, x.qty, x.cost]), [['AS', 2, 140], ['UI', 5, 75], ['MI', 3, 75]].sort((a, b) => b[2] - a[2] || 0));
   assert.deepEqual(p.byCaja.map((x) => [x.caja, x.qty, x.cost]), [['1', 8, 150], ['2', 2, 140]]);
@@ -46,7 +46,7 @@ test('capital: lo anterior a la fecha del capital no cuenta; otro mes aparte', (
   const moves = { a: sale('p1', 'x', 10, 20, '2026-10-30'), b: sale('p1', 'x', 10, 20, '2026-11-02') };
   const r = capitalReport({ products, moves, costOf: () => 10, capitals: { protectores: { category: 'Protectores', initial: 1000, since: '2026-11-01' } }, purchases: { old: { category: 'Protectores', amount: 999, day: '2026-10-15' } }, month: '2026-11' });
   const p = r.categories.find((c) => c.category === 'Protectores');
-  assert.equal(p.capital, 900); // 1000 − 10×10; la venta y la compra de octubre no cuentan
+  assert.equal(p.capital, 1000); // las ventas no lo bajan; la compra de octubre (antes de la fecha del capital) no cuenta
   assert.equal(p.month.income, 200);
   const oct = capitalReport({ products, moves, costOf: () => 10, capitals: { protectores: { category: 'Protectores', initial: 1000, since: '2026-11-01' } }, purchases: {}, month: '2026-10' });
   assert.equal(oct.categories.find((c) => c.category === 'Protectores').month.income, 200);
@@ -57,7 +57,7 @@ test('capital: sin costo se usa el % de la bolsa; si tampoco, se avisa', () => {
   const r = capitalReport({ products, moves, costOf: () => 0, capitals: { protectores: { category: 'Protectores', initial: 1000, since: '2026-11-01', pct: 35 } }, purchases: {}, month: '2026-11' });
   const p = r.categories.find((c) => c.category === 'Protectores');
   assert.equal(p.cogs, 70); // 10 × (20 × 35%)
-  assert.equal(p.capital, 930);
+  assert.equal(p.capital, 1000);
   assert.equal(p.month.unknown, 0);
 });
 
@@ -72,7 +72,7 @@ test('capital: costo promedio al comprar, ids y meses', () => {
   assert.equal(monthOf('2026-11-24'), '2026-11');
 });
 
-test('capital: el Case rápido siempre cuenta en Case, aunque no se haya puesto capital, y se lleva lo vendido desde siempre', async () => {
+test('capital: las ventas de Case no bajan el capital (solo se lleva lo vendido desde siempre)', async () => {
   const { capitalReport } = await import('../src/core/capital.js');
   const sale = (day, qty, price, costCode) => ({ kind: 'sale', productId: 'libre:case', productName: 'Case', qty, price, caja: '1', day, by: 'worker', at: 1, costCode });
   const r = capitalReport({
@@ -88,7 +88,7 @@ test('capital: el Case rápido siempre cuenta en Case, aunque no se haya puesto 
   assert.equal(c.sold.qty, 3); // todo lo vendido, aunque sea de antes del capital
   assert.equal(c.sold.income, 100);
   assert.equal(c.sold.cogs, 45); // UI = 15 c/u
-  assert.equal(c.capital, 985); // 1000 − 15 (solo lo vendido desde 2026-11-01)
+  assert.equal(c.capital, 1000); // vender Case NO baja el capital
   const none = capitalReport({ products: {}, moves: { b: sale('2026-12-02', 1, 40, 'UI') }, costOf: () => 0, capitals: {}, purchases: {}, month: '2026-12' });
-  assert.equal(none.categories.find((x) => x.category === 'Case').capital, -15); // sin capital puesto: empieza en 0 y resta
+  assert.equal(none.categories.find((x) => x.category === 'Case'), undefined); // sin capital puesto, Case no aparece
 });

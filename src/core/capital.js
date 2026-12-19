@@ -103,7 +103,7 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
 
   const list = [...cats.values()].map((c) => ({
     category: c.category,
-    mode: c.pool || c.category === 'Case' ? 'pool' : 'items', // Case siempre va por capital
+    mode: c.pool ? 'pool' : 'items',
     sold: { qty: c.all.qty, income: round2(c.all.income), cogs: round2(c.all.cogs) },
     initial: round2(c.initial),
     since: c.since,
@@ -113,7 +113,8 @@ export function capitalReport({ products, moves, costOf, stocks = {}, capitals, 
     income: round2(c.income),
     stockValue: round2(c.stockValue),
     products: c.products,
-    capital: round2(c.pool || c.category === 'Case' ? c.initial + c.purchases - c.cogs : c.stockValue),
+    // El capital NO baja con las ventas: es el capital que pones + lo que subes (compras). Las ventas no lo tocan.
+    capital: round2(c.pool ? c.initial + c.purchases : c.stockValue),
     month: { income: round2(c.month.income), cogs: round2(c.month.cogs), profit: round2(c.month.income - c.month.cogs), purchases: round2(c.month.purchases), sales: c.month.sales, unknown: c.month.unknown },
     unknownProducts: [...c.unknownProducts],
     byCode: [...c.byCode.values()].map((x) => ({ ...x, cost: round2(x.cost), income: round2(x.income) })).sort((a, b) => b.cost - a.cost),
