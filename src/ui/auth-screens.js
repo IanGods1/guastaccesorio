@@ -7,7 +7,8 @@ const shell = (...children) =>
     'div',
     { class: 'screen' },
     h('div', { class: 'auth-hero' }, logo(80), h('h1', null, 'Guastaccesorio')),
-    h('main', { class: 'auth' }, ...children),
+    h('main', { class: 'auth' }, h('div', { class: 'auth-card' }, ...children)),
+    h('p', { class: 'auth-foot' }, 'Cases y vidrios templados'),
   );
 
 export function LoadingScreen() {

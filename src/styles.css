@@ -502,3 +502,50 @@ body::before {
 .adds { display: flex; flex-direction: column; gap: 2px; }
 .add-row { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 0 0 0 2px; border-bottom: 1px solid color-mix(in srgb, var(--on-surface) 8%, transparent); }
 .add-row .icon-btn { width: 40px; height: 40px; }
+
+/* ---------- Diseño 2.2: cabecera del modelo, pestañas con contador, totales e ingreso en tarjeta ---------- */
+.model-hero { padding-bottom: 22px; position: relative; overflow: hidden; }
+.model-hero::after, .hero-wrap::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(90% 80% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 60%);
+}
+.hero-wrap { position: relative; }
+.hero-wrap > * { position: relative; z-index: 1; }
+.model-head { display: flex; align-items: center; gap: 14px; max-width: 720px; margin: 2px auto 0; padding: 0 18px; }
+.model-head h2 { font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.model-head p { opacity: 0.8; font-size: 16px; margin-top: 2px; }
+.avatar.xl { width: 60px; height: 60px; border-radius: 19px; font-size: 27px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3), 0 10px 24px -10px rgba(0, 0, 0, 0.6); }
+.hero-pills { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; margin: 14px auto 0; padding: 0 18px; }
+.hero-pills .pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; color: var(--on-navy); background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.model-hero + .tabs { top: calc(8px + env(safe-area-inset-top)); }
+.tab { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tab-count { min-width: 24px; padding: 0 7px; border-radius: 999px; font-size: 13px; line-height: 22px; background: color-mix(in srgb, var(--on-surface) 10%, transparent); font-variant-numeric: tabular-nums; }
+.tab.on { background: linear-gradient(135deg, var(--navy), var(--navy2)); color: var(--on-navy); border-color: transparent; box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--navy) 90%, transparent); }
+.tab.on .tab-count { background: rgba(255, 255, 255, 0.22); color: var(--on-navy); }
+.group-head { gap: 10px; }
+.group-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stat {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 18px;
+  background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.stat-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px; background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+.stat-v { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-l { font-size: 13px; color: var(--muted); font-weight: 600; }
+.tip { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; color: var(--muted); font-size: 15px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.tip > .icon { color: var(--primary); flex: none; margin-top: 1px; }
+.section-label { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 4px; }
+
+.auth { margin-top: -34px; position: relative; z-index: 1; padding-top: 0; justify-content: flex-start; }
+.auth-card {
+  display: flex; flex-direction: column; gap: 16px; padding: 24px 20px; border-radius: 26px;
+  background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), 0 24px 60px -30px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.auth-hero { padding-bottom: 60px; }
+.auth-foot { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }

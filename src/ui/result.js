@@ -30,8 +30,9 @@ export function ResultScreen(app, modelId) {
       ['CASE', 'GLASS'].map((t) =>
         h(
           'button',
-          { class: `tab${tab === t ? ' on' : ''}`, type: 'button', role: 'tab', onclick: () => ((tab = t), render()) },
-          tabCount(t) > 0 ? `${TYPE_LABEL[t]} (${tabCount(t)})` : TYPE_LABEL[t],
+          { class: `tab${tab === t ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(tab === t), onclick: () => ((tab = t), render()) },
+          TYPE_LABEL[t],
+          tabCount(t) > 0 ? h('span', { class: 'tab-count' }, tabCount(t)) : null,
         ),
       ),
     );
@@ -74,6 +75,7 @@ export function ResultScreen(app, modelId) {
               h(
                 'div',
                 { class: 'group-head' },
+                h('span', { class: 'group-ic' }, icon(tab === 'CASE' ? 'phone' : 'shield', 18)),
                 h('div', { class: 'grow' }, g.name),
                 isAdmin ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Editar grupo', onclick: () => app.router.go(`/group/${g.id}`) }, icon('edit')) : h('div', { style: { height: '12px' } }),
               ),
@@ -92,9 +94,29 @@ export function ResultScreen(app, modelId) {
       );
     }
 
+    const nCase = tabCount('CASE');
+    const nGlass = tabCount('GLASS');
     clear(
       root,
-      appBar({ title: model?.name ?? 'Modelo', subtitle: model?.brand, onBack: () => app.router.back('/') }),
+      h(
+        'div',
+        { class: 'hero-wrap model-hero' },
+        appBar({ title: 'Compatibilidad', onBack: () => app.router.back('/'), flat: true }),
+        h(
+          'div',
+          { class: 'model-head' },
+          model ? avatar(model.brand, 'xl') : null,
+          h('div', { class: 'grow' }, h('h2', null, model?.name ?? 'Modelo'), model?.brand ? h('p', null, model.brand) : null),
+        ),
+        ready && model
+          ? h(
+              'div',
+              { class: 'hero-pills' },
+              h('span', { class: 'pill' }, icon('phone', 16), `${nCase} con el mismo case`),
+              h('span', { class: 'pill' }, icon('shield', 16), `${nGlass} con el mismo vidrio`),
+            )
+          : null,
+      ),
       tabs,
       h(
         'main',

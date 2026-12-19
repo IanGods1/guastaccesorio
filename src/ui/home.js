@@ -67,9 +67,15 @@ export function HomeScreen(app) {
     const models = modelsList(app.store.data);
     if (query.trim() === '') {
       const nGroups = Object.keys(app.store.data.groups).length;
+      const nBrands = new Set(models.map((m) => m.brand)).size;
       const ready = app.store.ready;
+      const stat = (value, label, name) =>
+        h('div', { class: 'stat' }, h('span', { class: 'stat-ic' }, icon(name, 18)), h('span', { class: 'stat-v' }, value), h('span', { class: 'stat-l' }, label));
       clear(
         body,
+        ready
+          ? h('div', { class: 'stats' }, stat(models.length, 'modelos', 'phone'), stat(nGroups, 'grupos', 'layers'), stat(nBrands, 'marcas', 'grid'))
+          : null,
         h(
           'div',
           { class: 'tiles' },
@@ -85,7 +91,7 @@ export function HomeScreen(app) {
             : null,
           isAdmin ? tile({ icon: 'settings', title: 'Configuración', sub: 'Contraseñas y más', onclick: () => app.router.go('/settings') }) : null,
         ),
-        h('p', { class: 'muted small center' }, 'Escribe un modelo arriba para ver qué otros teléfonos usan el mismo case o el mismo vidrio templado.'),
+        h('div', { class: 'tip' }, icon('info', 20), h('p', null, 'Escribe un modelo arriba para ver qué otros teléfonos usan el mismo case o el mismo vidrio templado.')),
       );
       return;
     }
@@ -102,6 +108,7 @@ export function HomeScreen(app) {
     }
     clear(
       body,
+      h('div', { class: 'section-label' }, results.length === 1 ? '1 resultado' : `${results.length} resultados`),
       results.map((m) =>
         h(
           'button',

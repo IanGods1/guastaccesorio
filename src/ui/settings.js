@@ -105,7 +105,7 @@ export function SettingsScreen(app) {
 
         h('div', { class: 'section-title big' }, 'Sesión'),
         bigButton('Cerrar sesión', logout, { danger: true }),
-        h('p', { class: 'muted small center' }, 'Guastaccesorio web · versión 2.1'),
+        h('p', { class: 'muted small center' }, 'Guastaccesorio web · versión 2.2'),
       ),
     );
   }
