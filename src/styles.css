@@ -560,5 +560,12 @@ body::before {
 }
 .quick > .icon { color: var(--primary); }
 .quick:active { transform: scale(0.96); }
-.quick.on { background: linear-gradient(135deg, var(--navy), var(--navy2)); color: var(--on-navy); border-color: transparent; box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--navy) 90%, transparent); }
-.quick.on > .icon { color: var(--on-navy); }
+/* El elegido resalta mucho: relleno sólido del color principal (claro en modo oscuro, oscuro en modo claro), borde brillante y ✓ */
+.quick { opacity: 0.85; }
+.quick.on {
+  opacity: 1; background: var(--primary); color: var(--on-primary); border: 2px solid var(--on-primary);
+  outline: 3px solid var(--primary); outline-offset: 0;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 35%, transparent), 0 10px 22px -8px color-mix(in srgb, var(--primary) 80%, transparent);
+  transform: scale(1.03); font-weight: 800;
+}
+.quick.on > .icon { color: var(--on-primary); }

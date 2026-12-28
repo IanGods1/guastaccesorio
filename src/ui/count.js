@@ -118,7 +118,7 @@ export function CountScreen(app) {
         return h(
           'button',
           { class: `quick${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), onclick: () => pickQuick(o.name) },
-          icon(o.icon, 16),
+          icon(on ? 'check' : o.icon, 16),
           h('span', null, o.name),
         );
       }),
