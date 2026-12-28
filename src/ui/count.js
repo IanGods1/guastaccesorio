@@ -38,6 +38,8 @@ const QUICK = [
   { name: 'Vidrios', icon: 'shield' },
   { name: 'Audio', icon: 'headset' },
   { name: 'Gorras', icon: 'cap' },
+  { name: 'Cargadores', icon: 'bolt' },
+  { name: 'Cables', icon: 'usb' },
 ];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -116,7 +118,7 @@ export function CountScreen(app) {
         return h(
           'button',
           { class: `quick${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), onclick: () => pickQuick(o.name) },
-          icon(o.icon, 22),
+          icon(o.icon, 16),
           h('span', null, o.name),
         );
       }),

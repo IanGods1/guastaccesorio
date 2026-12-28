@@ -86,14 +86,14 @@ async function setup(page, url) {
   await text('Case: +3 a Q22.00 = Q66.00. Total de Case: 8 = Q166.00').waitFor(); // el mismo nombre: se suma (5 + 3 = 8)
   log('el producto empieza en "Case" y, si se deja vacío, se agrega como Case');
   // Botones rápidos: un toque pone el producto sin escribirlo; el campo sigue para escribir a mano.
-  for (const n of ['Gorras', 'Audio', 'Vidrios']) {
+  for (const n of ['Gorras', 'Audio', 'Vidrios', 'Cargadores', 'Cables']) {
     await btn(n, { exact: true }).click();
     assert.equal(await product.inputValue(), n);
     assert.equal(await btn(n, { exact: true }).getAttribute('aria-pressed'), 'true');
   }
   await btn('Case', { exact: true }).click();
   assert.equal(await product.inputValue(), 'Case');
-  log('botones rápidos Case, Vidrios, Audio y Gorras ponen el producto con un toque');
+  log('botones rápidos Case, Vidrios, Audio, Gorras, Cargadores y Cables ponen el producto con un toque');
   await addItem('Funda', 2, 15);
   await text('Tu lista (2 productos · 10 unidades · Q196.00)').waitFor(); // Case: 5 × Q20 + 3 × Q22 = Q166, Funda: Q30
   const totalBox = await page.locator('.total-card').innerText(); // el total de todo, al final de la lista
