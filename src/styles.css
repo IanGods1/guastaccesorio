@@ -549,3 +549,16 @@ body::before {
 }
 .auth-hero { padding-bottom: 60px; }
 .auth-foot { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }
+
+/* Hacer inventario: botones rápidos (Case, Vidrios, Audio, Gorras) */
+.quick-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.quick {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 64px; padding: 8px 2px; border-radius: 16px; font-weight: 700; font-size: 14px;
+  color: var(--on-surface); background: var(--glass); border: 1px solid var(--glass-border);
+  transition: transform 0.12s, background 0.15s;
+}
+.quick > .icon { color: var(--primary); }
+.quick:active { transform: scale(0.96); }
+.quick.on { background: linear-gradient(135deg, var(--navy), var(--navy2)); color: var(--on-navy); border-color: transparent; box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--navy) 90%, transparent); }
+.quick.on > .icon { color: var(--on-navy); }

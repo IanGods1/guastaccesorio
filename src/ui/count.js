@@ -32,6 +32,13 @@ function totalCard(t) {
 
 const KEY = 'gc_count_v1';
 const DEFAULT_PRODUCT = 'Case'; // casi todo lo que se cuenta son cases: sale escrito y, si se deja vacío, se usa
+/** Botones rápidos: un toque pone el producto sin escribirlo. El último que se tocó se queda puesto para seguir contando. */
+const QUICK = [
+  { name: 'Case', icon: 'phone' },
+  { name: 'Vidrios', icon: 'shield' },
+  { name: 'Audio', icon: 'headset' },
+  { name: 'Gorras', icon: 'cap' },
+];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function CountScreen(app) {
@@ -98,7 +105,32 @@ export function CountScreen(app) {
 
   // --- Campos (sin las palabras "nombre"/"código": el iPhone las confunde con contactos o códigos de verificación)
   let typed = false; // las sugerencias de la tienda solo salen cuando el usuario escribe
-  const name = h('input', { class: 'input', value: DEFAULT_PRODUCT, placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', oninput: () => ((typed = true), renderSuggest()), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
+  let current = app.storage.getItem('gc_count_quick') ?? DEFAULT_PRODUCT; // el botón rápido elegido (vuelve a él después de Agregar)
+  if (!QUICK.some((o) => o.name === current)) current = DEFAULT_PRODUCT;
+  const quickHost = h('div', { class: 'quick-picks', role: 'group', 'aria-label': 'Atajos rápidos' });
+  const renderQuick = () =>
+    clear(
+      quickHost,
+      QUICK.map((o) => {
+        const on = name.value.trim().toLowerCase() === o.name.toLowerCase();
+        return h(
+          'button',
+          { class: `quick${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), onclick: () => pickQuick(o.name) },
+          icon(o.icon, 22),
+          h('span', null, o.name),
+        );
+      }),
+    );
+  function pickQuick(n) {
+    current = n;
+    app.storage.setItem('gc_count_quick', n);
+    name.value = n;
+    typed = false;
+    renderSuggest();
+    renderQuick();
+    qty.focus();
+  }
+  const name = h('input', { class: 'input', value: current, placeholder: 'Ej. Case, funda, cargador', autocapitalize: 'sentences', 'aria-label': 'Producto', oninput: () => ((typed = true), renderSuggest(), renderQuick()), onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), onEnter(name.value.trim())) });
   const qty = h('input', { class: 'input qty', inputmode: 'numeric', value: '0', 'aria-label': 'Cuántos hay', onkeydown: (e) => e.key === 'Enter' && (e.preventDefault(), cost.focus()) });
   replaceOnFocus(name);
   replaceOnFocus(qty);
@@ -112,6 +144,7 @@ export function CountScreen(app) {
   function fill(p) {
     name.value = p.name;
     typed = false;
+    renderQuick();
     const c = costOf(p);
     cost.value = c ? String(c) : '';
     renderSuggest();
@@ -138,13 +171,14 @@ export function CountScreen(app) {
     const row = countRows(count).find((x) => x.id === extraKey(n));
     // Confirma lo que se agregó y el total exacto del renglón, para ver al instante si el costo o la cantidad no eran los esperados.
     toast(c > 0 ? `${row.name}: +${q} a ${money(c)} = ${money(q * c)}. Total de ${row.name}: ${row.counted} = ${money(row.subtotal)}` : `${row.name}: ${row.counted} en la lista`, 6000);
-    name.value = DEFAULT_PRODUCT;
+    name.value = current;
     typed = false;
     qty.value = '0';
     cost.value = '';
     renderSuggest();
+    renderQuick();
     renderList();
-    qty.focus(); // lo siguiente casi siempre es la cantidad (el producto ya vuelve a ser Case)
+    qty.focus(); // lo siguiente casi siempre es la cantidad (el producto vuelve al botón rápido elegido, Case al principio)
   }
 
   /** Cámara: cada lectura suma 1 al producto de la tienda con ese código. */
@@ -387,6 +421,7 @@ export function CountScreen(app) {
       h(
         'div',
         { class: 'card count-form' },
+        quickHost,
         h('div', { class: 'search-row' }, name, scanButton(camera)),
         suggestHost,
         h(
@@ -401,6 +436,7 @@ export function CountScreen(app) {
       h('p', { class: 'muted small center' }, 'Si se te olvidó un producto, escribe solo su costo y toca Agregar: cuenta como 1. Esta lista es solo para hacer el inventario: no cambia las existencias de la tienda. ✓ Se guarda sola en este teléfono: si se apaga o se reinicia, tu inventario sigue aquí.'),
     );
     renderSuggest();
+    renderQuick();
     renderList();
   }
 
